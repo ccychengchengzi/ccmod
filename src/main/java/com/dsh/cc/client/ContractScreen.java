@@ -15,21 +15,38 @@ import java.util.Map;
 
 /**
  * 合约选择界面。
- * 布局：左侧行动地点面板 + 右侧 3 行卡片（1分/2分/3分）+ 底部已选与总计。
- * 每行横向 8 张，超出部分靠横向滚动（拖动或滚轮）。
+ *
+ * 布局：
+ *   左侧：行动地点面板
+ *   右侧：3 行卡片（1 分 / 2 分 / 3 分），多档系列（血肉/疲劳/充血）纵向对齐成列
+ *   底部：已选图标 + 总计 + 开始行动
+ *
+ * 三行共用同一个横向滚动位置，拖动任意一行三行一起动。
  */
 public class ContractScreen extends Screen {
 
-    /** 一行 = 一个分值档 */
+    /** 一列 = 一个「槽位」，可能是某个多档系列的某一档，也可能是单档词条 */
+    private static final class Slot {
+        final String group;          // 多档系列的 group（单档为 null）
+        final Contract[] byScore = new Contract[4];  // index 1..3
+        Slot(String group) { this.group = group; }
+    }
+
     private static final class Row {
         final int score;
-        final List<Contract> items = new ArrayList<>();
-        float scroll = 0f;        // 横向滚动偏移（像素，负数向左）
-        int contentWidth = 0;     // 这一行总宽，用于限制滚动
+        final List<Contract> fallback = new ArrayList<>();  // 不在对齐列里的单档词条
         Row(int score) { this.score = score; }
     }
 
+    /** 对齐系列（顺序即列顺序） */
+    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen"};
+
+    private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
+
+    private float scrollX = 0f;      // 三行共用的横向滚动
+    private int contentWidth = 0;
+
     private int pageX, pageY, pageW, pageH;
     private int cardAreaX, cardAreaY, cardAreaW, cardAreaH;
     private int leftX, leftY, leftW, leftH;
@@ -38,12 +55,9 @@ public class ContractScreen extends Screen {
     private boolean dragging = false;
     private float dragStartX = 0f;
     private float dragStartScroll = 0f;
-    private int dragRow = -1;
-
-    private boolean mouseReleasedOnce = false;
 
     private int hoveredRow = -1;
-    private int hoveredIndex = -1;
+    private int hoveredCol = -1;
 
     public ContractScreen() {
         super(Component.literal("危机合约"));
@@ -53,38 +67,45 @@ public class ContractScreen extends Screen {
 
     @Override
     protected void init() {
-        // 兜底：某些情况下 Screen.minecraft 未被外部赋值，这里手动补上
         if (this.minecraft == null) {
             this.minecraft = Minecraft.getInstance();
         }
         super.init();
 
-        // super.init() 之后 MC 可能又抓取了鼠标，这里强制释放
-        Minecraft mc2 = Minecraft.getInstance();
-        try {
-            var mh = mc2.mouseHandler;
-            for (var m : mh.getClass().getDeclaredMethods()) {
-                if (m.getName().equals("releaseMouse") && m.getParameterCount() == 0) {
-                    m.setAccessible(true);
-                    m.invoke(mh);
-                    break;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
+        releaseMouseSafely();
 
+        // ---- 构建列与行 ----
+        slots.clear();
         rows.clear();
-        Map<Integer, Row> byScore = new LinkedHashMap<>();
-        for (int s = 1; s <= 3; s++) {
-            Row r = new Row(s);
-            byScore.put(s, r);
-            rows.add(r);
-        }
-        for (Contract c : ContractRegistry.all()) {
-            int s = Math.max(1, Math.min(3, c.score()));
-            byScore.get(s).items.add(c);
+        for (int s = 1; s <= 3; s++) rows.add(new Row(s));
+
+        // 1) 先放对齐系列：每个 group 一列
+        Map<String, Slot> groupSlots = new LinkedHashMap<>();
+        for (String g : ALIGN_GROUPS) {
+            Slot s = new Slot(g);
+            groupSlots.put(g, s);
+            slots.add(s);
         }
 
+        // 2) 把每条合约塞进对应槽位
+        List<Contract> leftovers = new ArrayList<>();
+        for (Contract c : ContractRegistry.all()) {
+            String g = c.group();
+            if (g != null && groupSlots.containsKey(g)) {
+                int sc = Math.max(1, Math.min(3, c.score()));
+                groupSlots.get(g).byScore[sc] = c;
+            } else {
+                leftovers.add(c);
+            }
+        }
+
+        // 3) 剩余单档词条平均分到三行
+        for (Contract c : leftovers) {
+            int sc = Math.max(1, Math.min(3, c.score()));
+            rows.get(sc - 1).fallback.add(c);
+        }
+
+        // ---- 几何 ----
         pageX = GuiTheme.MARGIN;
         pageY = GuiTheme.MARGIN;
         pageW = this.width - GuiTheme.MARGIN * 2;
@@ -101,17 +122,26 @@ public class ContractScreen extends Screen {
         bottomY = pageY + pageH - GuiTheme.BOTTOM_H;
         cardAreaH = bottomY - cardAreaY - 4;
 
-        // 计算每行内容宽度
+        // 内容宽度 = max(对齐列数 + 每行剩余数)
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
+        int maxCols = slots.size();
         for (Row r : rows) {
-            r.contentWidth = r.items.size() * perCard;
-            r.scroll = clampScroll(r, r.scroll);
+            maxCols = Math.max(maxCols, slots.size() + r.fallback.size());
+        }
+        contentWidth = maxCols * perCard;
+        scrollX = clampScroll(scrollX);
+    }
+
+    private void releaseMouseSafely() {
+        try {
+            MouseGrabHelper.ensureGuiCursor(Minecraft.getInstance());
+        } catch (Throwable ignored) {
         }
     }
 
-    private float clampScroll(Row r, float v) {
+    private float clampScroll(float v) {
         float visible = cardAreaW - GuiTheme.LABEL_W - 4;
-        float maxScroll = Math.min(0f, visible - r.contentWidth);
+        float maxScroll = Math.min(0f, visible - contentWidth);
         return Math.max(maxScroll, Math.min(0f, v));
     }
 
@@ -122,39 +152,32 @@ public class ContractScreen extends Screen {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
-
         var run = RunManager.get(mc.player);
         var font = mc.font;
 
-        // 整屏压暗
         g.fill(0, 0, this.width, this.height, 0x99000000);
 
-        // 面板底
         g.fill(pageX, pageY, pageX + pageW, pageY + pageH, GuiTheme.C_PANEL);
         outline(g, pageX, pageY, pageW, pageH, GuiTheme.C_PANEL_EDGE);
 
-        // 标题栏
         g.fill(pageX, pageY, pageX + pageW, pageY + GuiTheme.TITLE_H, 0xFF241A15);
         g.drawString(font, "危 机 合 约", pageX + 8, pageY + 7, GuiTheme.C_TEXT, false);
 
         int tier = GuiTheme.scoreTier(run.score());
-        String mid = "已选 " + run.ids.size() + " 条 · 风险分 " + run.score();
-        g.drawString(font, mid, pageX + 110, pageY + 7, GuiTheme.C_TEXT_MUTED, false);
+        g.drawString(font, "已选 " + run.ids.size() + " 条 · 风险分 " + run.score(),
+                pageX + 110, pageY + 7, GuiTheme.C_TEXT_MUTED, false);
         g.drawString(font, String.valueOf(run.score()),
                 pageX + pageW - 44, pageY + 7, GuiTheme.tierColor(tier), true);
 
-        // 左侧面板
         renderLeftPanel(g, mouseX, mouseY, font, run);
 
-        // 卡片区
         hoveredRow = -1;
-        hoveredIndex = -1;
+        hoveredCol = -1;
         renderRows(g, mouseX, mouseY, font, run);
 
-        // 底部
         renderBottom(g, mouseX, mouseY, font, run);
 
-        g.drawString(font, "左键选 / 右键撤 · 滚轮翻行 · Esc 关闭",
+        g.drawString(font, "左键选 / 右键撤 · 拖动或滚轮横向滚动 · Esc 关闭",
                 pageX + 6, pageY + pageH - 10, GuiTheme.C_TEXT_DIM, false);
     }
 
@@ -167,7 +190,6 @@ public class ContractScreen extends Screen {
         g.drawString(font, "行动地点", leftX + 34, cy, GuiTheme.C_TEXT_MUTED, false);
         cy += 14;
 
-        // 历史最高徽章
         int tier = GuiTheme.scoreTier(run.score());
         g.blit(GuiTheme.tierDiamond(tier), leftX + 48, cy, 0, 0, 16, 16, 16, 16);
         String sc = String.valueOf(run.score());
@@ -189,7 +211,6 @@ public class ContractScreen extends Screen {
         outline(g, btnX, cy, btnW, 18, GuiTheme.C_PANEL_EDGE);
         g.drawString(font, "▣ 地图预览", btnX + 6, cy + 5, hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
 
-        // 底部清空按钮
         int cby = leftY + leftH - 26;
         boolean hClear = inRect(mx, my, btnX, cby, btnW, 18);
         g.fill(btnX, cby, btnX + btnW, cby + 18, hClear ? 0xFF4A1F18 : 0xFF2A2119);
@@ -199,70 +220,93 @@ public class ContractScreen extends Screen {
 
     private void renderRows(GuiGraphics g, int mx, int my,
                             net.minecraft.client.gui.Font font, RunManager.Run run) {
-        int y = cardAreaY;
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
+        int baseX = cardAreaX + GuiTheme.LABEL_W + (int) scrollX;
 
         for (int ri = 0; ri < rows.size(); ri++) {
             Row row = rows.get(ri);
+            int y = cardAreaY + ri * (GuiTheme.CARD_H + 6);
 
-            // 行标签（菱形 + 分值）
+            // 行标签
             g.blit(GuiTheme.tierDiamond(ri), cardAreaX, y + 16, 0, 0, 16, 16, 16, 16);
             String lab = String.valueOf(row.score);
             g.drawString(font, lab, cardAreaX + 2 + (16 - font.width(lab)) / 2, y + 20, 0xFF04121C, false);
             g.drawString(font, "分", cardAreaX + 19, y + 21, GuiTheme.C_TEXT_DIM, false);
 
-            for (int i = 0; i < row.items.size(); i++) {
-                Contract c = row.items.get(i);
-                int x = cardAreaX + GuiTheme.LABEL_W + (int) row.scroll + i * perCard;
-
-                if (x + GuiTheme.CARD_W < cardAreaX + GuiTheme.LABEL_W) continue;
-                if (x > cardAreaX + cardAreaW) continue;
-
-                boolean selected = run.ids.contains(c.id());
-                boolean locked = !selected && isGroupLocked(run, c);
-                boolean hover = !locked && inRect(mx, my, x, y, GuiTheme.CARD_W, GuiTheme.CARD_H);
-                if (hover) { hoveredRow = ri; hoveredIndex = i; }
-
-                var texture = selected ? GuiTheme.CARD_SELECTED
-                        : locked ? GuiTheme.CARD_LOCKED
-                        : GuiTheme.CARD_NORMAL;
-
-                var pose = g.pose();
-                if (hover) {
-                    pose.pushPose();
-                    pose.translate(x + GuiTheme.CARD_W / 2f, y + GuiTheme.CARD_H / 2f, 0);
-                    pose.scale(1.06f, 1.06f, 1f);
-                    pose.translate(-(x + GuiTheme.CARD_W / 2f), -(y + GuiTheme.CARD_H / 2f), 0);
+            int col = 0;
+            // 1) 对齐槽位（多档系列在这一列）
+            for (Slot slot : slots) {
+                Contract c = slot.byScore[row.score];
+                int x = baseX + col * perCard;
+                if (c != null) {
+                    drawCard(g, font, run, c, x, y, mx, my, ri, col);
                 }
-                g.blit(texture, x, y, 0, 0, GuiTheme.CARD_W, GuiTheme.CARD_H, GuiTheme.CARD_W, GuiTheme.CARD_H);
-                if (hover) pose.popPose();
-
-                // 名字（最多 4 个汉字 = 8 个半角宽度）
-                String name = c.name();
-                if (font.width(name) > GuiTheme.CARD_W - 6) {
-                    name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 8) + "..";
-                }
-                int color = selected ? 0xFFFFD39A
-                        : locked ? GuiTheme.C_TEXT_DIM
-                        : GuiTheme.C_TEXT;
-                int nx = x + (GuiTheme.CARD_W - font.width(name)) / 2;
-                g.drawString(font, name, nx, y + GuiTheme.CARD_H - 13, color, false);
+                col++;
             }
-
-            y += GuiTheme.CARD_H + 6;
+            // 2) 该行的单档词条
+            for (Contract c : row.fallback) {
+                int x = baseX + col * perCard;
+                drawCard(g, font, run, c, x, y, mx, my, ri, col);
+                col++;
+            }
         }
 
         // 悬停提示
-        if (hoveredRow >= 0 && hoveredIndex >= 0) {
-            Row r = rows.get(hoveredRow);
-            if (hoveredIndex < r.items.size()) {
-                Contract c = r.items.get(hoveredIndex);
+        if (hoveredRow >= 0 && hoveredCol >= 0) {
+            Contract c = contractAt(hoveredRow, hoveredCol);
+            if (c != null) {
                 List<Component> tip = new ArrayList<>();
                 tip.add(Component.literal(c.name() + "  +" + c.score() + " 分"));
                 tip.add(Component.literal(descOf(c)));
                 g.renderTooltip(font, tip, java.util.Optional.empty(), mx, my);
             }
         }
+    }
+
+    /** 取第 ri 行、第 col 列的合约（可能为 null） */
+    private Contract contractAt(int ri, int col) {
+        Row row = rows.get(ri);
+        if (col < slots.size()) {
+            return slots.get(col).byScore[row.score];
+        }
+        int idx = col - slots.size();
+        return idx >= 0 && idx < row.fallback.size() ? row.fallback.get(idx) : null;
+    }
+
+    private void drawCard(GuiGraphics g, net.minecraft.client.gui.Font font, RunManager.Run run,
+                          Contract c, int x, int y, int mx, int my, int ri, int col) {
+        int leftBound = cardAreaX + GuiTheme.LABEL_W;
+        int rightBound = cardAreaX + cardAreaW;
+        if (x + GuiTheme.CARD_W <= leftBound || x >= rightBound) return;
+
+        boolean selected = run.ids.contains(c.id());
+        boolean locked = !selected && isGroupLocked(run, c);
+        boolean hover = !locked && inRect(mx, my, x, y, GuiTheme.CARD_W, GuiTheme.CARD_H);
+        if (hover) { hoveredRow = ri; hoveredCol = col; }
+
+        var texture = selected ? GuiTheme.CARD_SELECTED
+                : locked ? GuiTheme.CARD_LOCKED
+                : GuiTheme.CARD_NORMAL;
+
+        var pose = g.pose();
+        if (hover) {
+            pose.pushPose();
+            pose.translate(x + GuiTheme.CARD_W / 2f, y + GuiTheme.CARD_H / 2f, 0);
+            pose.scale(1.06f, 1.06f, 1f);
+            pose.translate(-(x + GuiTheme.CARD_W / 2f), -(y + GuiTheme.CARD_H / 2f), 0);
+        }
+        g.blit(texture, x, y, 0, 0, GuiTheme.CARD_W, GuiTheme.CARD_H, GuiTheme.CARD_W, GuiTheme.CARD_H);
+        if (hover) pose.popPose();
+
+        String name = c.name();
+        if (font.width(name) > GuiTheme.CARD_W - 6) {
+            name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 8) + "..";
+        }
+        int color = selected ? 0xFFFFD39A
+                : locked ? GuiTheme.C_TEXT_DIM
+                : GuiTheme.C_TEXT;
+        int nx = x + (GuiTheme.CARD_W - font.width(name)) / 2;
+        g.drawString(font, name, nx, y + GuiTheme.CARD_H - 13, color, false);
     }
 
     private void renderBottom(GuiGraphics g, int mx, int my,
@@ -280,8 +324,7 @@ public class ContractScreen extends Screen {
             g.blit(GuiTheme.HEX_SMALL, hx, bottomY + 3, 0, 0, 20, 22, 20, 22);
             Contract c = ContractRegistry.byId(id);
             if (c != null) {
-                String s = String.valueOf(c.score());
-                g.drawString(font, s, hx + 7, bottomY + 9, 0xFFBFE7FF, false);
+                g.drawString(font, String.valueOf(c.score()), hx + 7, bottomY + 9, 0xFFBFE7FF, false);
             }
             hx += 22;
             shown++;
@@ -291,13 +334,11 @@ public class ContractScreen extends Screen {
         }
 
         int tier = GuiTheme.scoreTier(run.score());
-        String total = "总计";
         int tx = bx + bw - 132;
-        g.drawString(font, total, tx, bottomY + 12, GuiTheme.C_TEXT_MUTED, false);
+        g.drawString(font, "总计", tx, bottomY + 12, GuiTheme.C_TEXT_MUTED, false);
         g.drawString(font, String.valueOf(run.score()), tx + 26, bottomY + 8,
                 GuiTheme.tierColor(tier), true);
 
-        // 开始行动（阶段 1：暂时只是提示）
         int gx = bx + bw - 78;
         boolean hGo = inRect(mx, my, gx, bottomY + 12, 72, 18);
         g.fill(gx, bottomY + 12, gx + 72, bottomY + 30, hGo ? 0xFFE85C00 : 0xFF8A5320);
@@ -343,24 +384,21 @@ public class ContractScreen extends Screen {
         }
 
         // 卡片
-        if (hoveredRow >= 0 && hoveredIndex >= 0) {
-            Row r = rows.get(hoveredRow);
-            if (hoveredIndex < r.items.size()) {
-                Contract c = r.items.get(hoveredIndex);
+        if (hoveredRow >= 0 && hoveredCol >= 0) {
+            Contract c = contractAt(hoveredRow, hoveredCol);
+            if (c != null) {
                 if (button == 0) {
                     String err = RunManager.select(mc.player, c.id());
-                    if (err != null && mc.player != null) {
+                    if (err != null) {
                         mc.player.displayClientMessage(Component.literal("§c" + err), true);
                     }
-                } else if (button == 1) {
-                    if (run.ids.contains(c.id())) {
-                        var keep = new ArrayList<>(run.ids);
-                        RunManager.clear(mc.player);
-                        for (String id : keep) {
-                            if (!id.equals(c.id())) RunManager.select(mc.player, id);
-                        }
-                        init();
+                } else if (button == 1 && run.ids.contains(c.id())) {
+                    var keep = new ArrayList<>(run.ids);
+                    RunManager.clear(mc.player);
+                    for (String id : keep) {
+                        if (!id.equals(c.id())) RunManager.select(mc.player, id);
                     }
+                    init();
                 }
                 return true;
             }
@@ -376,14 +414,14 @@ public class ContractScreen extends Screen {
             return true;
         }
 
-        // 开始拖动
+        // 开始拖动（任意行都能拖，三行一起动）
         for (int ri = 0; ri < rows.size(); ri++) {
             int y = cardAreaY + ri * (GuiTheme.CARD_H + 6);
-            if (inRect(mx, my, cardAreaX + GuiTheme.LABEL_W, y, cardAreaW - GuiTheme.LABEL_W, GuiTheme.CARD_H)) {
+            if (inRect(mx, my, cardAreaX + GuiTheme.LABEL_W, y,
+                    cardAreaW - GuiTheme.LABEL_W, GuiTheme.CARD_H)) {
                 dragging = true;
-                dragRow = ri;
                 dragStartX = (float) mx;
-                dragStartScroll = rows.get(ri).scroll;
+                dragStartScroll = scrollX;
                 return true;
             }
         }
@@ -393,11 +431,10 @@ public class ContractScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (dragging && dragRow >= 0 && dragRow < rows.size()) {
-            Row r = rows.get(dragRow);
+        if (dragging) {
             float delta = (float) mx - dragStartX;
             if (Math.abs(delta) > 3) {
-                r.scroll = clampScroll(r, dragStartScroll + delta);
+                scrollX = clampScroll(dragStartScroll + delta);
             }
             return true;
         }
@@ -407,7 +444,6 @@ public class ContractScreen extends Screen {
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
         dragging = false;
-        dragRow = -1;
         return super.mouseReleased(mx, my, button);
     }
 
@@ -416,15 +452,13 @@ public class ContractScreen extends Screen {
         for (int ri = 0; ri < rows.size(); ri++) {
             int y = cardAreaY + ri * (GuiTheme.CARD_H + 6);
             if (inRect(mx, my, cardAreaX, y, cardAreaW, GuiTheme.CARD_H)) {
-                Row r = rows.get(ri);
-                r.scroll = clampScroll(r, r.scroll + (float) sy * 20f);
+                scrollX = clampScroll(scrollX + (float) sy * 20f);
                 return true;
             }
         }
         return super.mouseScrolled(mx, my, sx, sy);
     }
 
-    /** 鼠标移动：必须显式转发给父类，否则某些环境下光标会被重置 */
     @Override
     public void mouseMoved(double mx, double my) {
         super.mouseMoved(mx, my);
@@ -433,21 +467,22 @@ public class ContractScreen extends Screen {
     @Override
     public void removed() {
         dragging = false;
-        dragRow = -1;
         super.removed();
     }
 
-        protected void rebuildWidgets() {
-        // 不需要原版控件，跳过
+    @Override
+    protected void rebuildWidgets() {
     }
 
-        public boolean shouldRunNarration() {
+    @Override
+    public boolean shouldRunNarration() {
         return false;
     }
-    /** 旁白系统会访问私有的 minecraft 字段，这里直接禁用，避免 NPE */
-        public void handleDelayedNarration() {
-        // no-op
+
+    @Override
+    public void handleDelayedNarration() {
     }
+
     @Override
     public boolean isPauseScreen() {
         return true;
@@ -466,7 +501,6 @@ public class ContractScreen extends Screen {
         g.fill(x + w - 1, y, x + w, y + h, color);
     }
 
-    /** 合约说明文字（阶段 1 先用简短描述） */
     static String descOf(Contract c) {
         return switch (c.effect()) {
             case FLESH -> "我方最大生命值减少 " + Math.round((1 - c.value()) * 100) + "%";
