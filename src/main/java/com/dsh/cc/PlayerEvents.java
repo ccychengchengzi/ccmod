@@ -150,11 +150,22 @@ public final class PlayerEvents {
 
             run.deaths++;
 
-            // 极限模式：一命结束
+            // 极限模式：一命结束 → 转旁观
             if (RunManager.has(player, Effect.HARDCORE) && run.active && !player.level().isClientSide()) {
                 run.active = false;
                 player.sendSystemMessage(Component.literal(
                         "§c[极限模式] 行动失败。阶段分 " + run.score() + " × 40%"));
+
+                if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    final var server = sp.server;
+                    server.execute(() -> {
+                        try {
+                            sp.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                            sp.sendSystemMessage(Component.literal("§7已进入旁观模式"));
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                }
             }
             return;
         }
