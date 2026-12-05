@@ -82,8 +82,6 @@ public class MapScreen extends Screen {
             g.drawString(font, s, boxX + 8, ly, s.startsWith("生物群系") ? GuiTheme.C_GOLD : GuiTheme.C_TEXT_MUTED, false);
             ly += 12;
         }
-
-        super.render(g, mouseX, mouseY, delta);
     }
 
     @Override
