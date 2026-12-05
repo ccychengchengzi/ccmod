@@ -39,7 +39,7 @@ public class ContractScreen extends Screen {
     }
 
     /** 对齐系列（顺序即列顺序） */
-    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt"};
+    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress"};
 
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
@@ -582,6 +582,7 @@ public class ContractScreen extends Screen {
             case ORE -> "矿物掉落数量减半";
             case NO_ENCHANT -> "禁止使用附魔台与铁砧";
             case DRAGON_HP -> "末影龙生命值提升 " + Math.round((c.value() - 1) * 100) + "%";
+            case SUPPRESS -> "敌方攻击间隔 -" + Math.round(c.value() * 100) + "%";
             case ADAPT -> "敌人每次受伤后对该类伤害抗性 +5%，上限 " + Math.round(c.value() * 100) + "%";
             case DURABILITY -> "工具/武器耐久消耗 ×" + String.format("%.1f", c.value());
             case HIGH_PRESSURE -> "敌人随机携带灼烧 / 中毒 / 击退词缀";
