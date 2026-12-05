@@ -39,7 +39,7 @@ public class ContractScreen extends Screen {
     }
 
     /** 对齐系列（顺序即列顺序） */
-    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress"};
+    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked"};
 
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
@@ -567,7 +567,11 @@ public class ContractScreen extends Screen {
             case MINE -> "我方挖掘速度减少 " + Math.round((1 - c.value()) * 100) + "%";
             case HEAL -> "我方回血效率减少 " + Math.round((1 - c.value()) * 100) + "%";
             case HUNGER -> "饥饿消耗提升至 " + Math.round(c.value() * 100) + "%";
-            case NAKED -> "禁止穿戴护甲";
+            case NAKED -> switch ((int) c.value()) {
+                case 1 -> "禁止穿戴头盔";
+                case 2 -> "禁止穿戴头盔与护腿";
+                default -> "禁止穿戴任何护甲";
+            };
             case BAN_CONSUME -> "禁止食用金苹果与饮用药水";
             case RAW_ONLY -> "禁止食用熟食";
             case POISON_HIT -> "受伤后获得中毒效果";
