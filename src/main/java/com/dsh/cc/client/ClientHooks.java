@@ -10,11 +10,13 @@ public final class ClientHooks {
 
     private ClientHooks() {}
 
-    /** 打开合约选择界面（必须从客户端线程调用） */
+    /**
+     * 请求打开合约选择界面。
+     * 不在这里直接 setScreen —— 交给 ClientEvents 的 tick 处理，
+     * 这样能保证在渲染线程执行，鼠标状态正常。
+     */
     public static void openContractScreen() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof ContractScreen) return;
-        mc.setScreen(new ContractScreen());
+        ClientEvents.requestOpen();
     }
 
     /** 当前是否运行在客户端（集成服务器也会返回 true） */
