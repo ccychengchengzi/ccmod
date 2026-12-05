@@ -72,7 +72,9 @@ public final class ContractRegistry {
         add("hunger1", "饥饿 I",     1, Effect.HUNGER, 1.50, "hunger");
         add("hunger2", "饥饿 II",    2, Effect.HUNGER, 1.75, "hunger");
         add("hunger3", "饥饿 III",   3, Effect.HUNGER, 2.00, "hunger");
-        add("naked",  "赤裸",        3, Effect.NAKED, 1.00, null);
+        add("naked1", "赤裸 I",      1, Effect.NAKED, 1.00, "naked");
+        add("naked2", "赤裸 II",     2, Effect.NAKED, 2.00, "naked");
+        add("naked3", "赤裸 III",    3, Effect.NAKED, 3.00, "naked");
         add("banuse", "封禁",        2, Effect.BAN_CONSUME, 1.00, null);
         add("rawonly","铁胃",        1, Effect.RAW_ONLY, 1.00, null);
         add("poison", "中毒",        2, Effect.POISON_HIT, 1.00, null);
