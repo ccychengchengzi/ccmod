@@ -54,7 +54,6 @@ public class EnemyIntelScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        this.renderBackground(g, mouseX, mouseY, delta);
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
         var run = RunManager.get(mc.player);
