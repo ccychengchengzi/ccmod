@@ -3,7 +3,6 @@ package com.dsh.cc;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
-
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
@@ -30,7 +29,6 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHeal);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDeath);
         NeoForge.EVENT_BUS.addListener(MobEvents::onFinalizeSpawn);
-
 
         LOG.info("[危机合约] loaded with {} contracts", ContractRegistry.all().size());
     }
