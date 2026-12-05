@@ -470,8 +470,7 @@ public class MenuContractScreen extends Screen {
             return true;
         }
         if (inRect(mx, my, pageX + pageW - 76, cyBtn, 72, 16)) {
-            if (onDone != null) onDone.accept(new ArrayList<>(selected));
-            if (this.minecraft != null) this.minecraft.setScreen(parent);
+            confirm();
             return true;
         }
 
@@ -595,6 +594,14 @@ public class MenuContractScreen extends Screen {
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
+    /** 确认：保存合约，然后进入地图参数界面 */
+    private void confirm() {
+        if (onDone != null) onDone.accept(new ArrayList<>(selected));
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(new MapPreviewScreen(this));
+        }
+    }
+
     @Override
     public void onClose() {
         if (this.minecraft != null) this.minecraft.setScreen(parent);
