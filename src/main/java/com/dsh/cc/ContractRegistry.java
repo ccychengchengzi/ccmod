@@ -7,45 +7,43 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 合约注册表。
- * 阶段 1 先在代码里写死，阶段 4 换成 JSON 加载。
+ * 合约注册表（42 条）。
+ *
+ * 分类：
+ *   A 自身削弱（含多档系列：血肉 / 疲劳 / 中毒）
+ *   B 敌人强化（含充血两档）
+ *   C 环境与进程
+ *   D 终局强化
+ *   E 规则变更
+ *   S 支援（负分，降低难度）
  */
 public final class ContractRegistry {
 
     public enum Effect {
-        FLESH,        // 最大生命 * value
-        BLUNT,        // 造成伤害 * value
-        VULNERABLE,   // 受到伤害 * value
-        SLOW,         // 移速 * value
-        MINE,         // 挖掘速度 * value
-        HEAL,         // 治疗量 * value
-        HUNGER,       // 饥饿消耗 * value
-        NAKED,        // 禁止穿甲
-        BAN_CONSUME,  // 禁止金苹果/药水
-        RAW_ONLY,     // 只能吃生食
-        POISON_HIT,   // 受伤中毒
-        ENEMY_HP,     // 敌人生命 * value
-        ENEMY_ARMOR,  // 敌人护甲 + value
-        ENEMY_ATK,    // 敌人攻击 * value
-        ENEMY_SPD,    // 敌人移速 * value
-        SWARM,        // 刷新量 * value
-        ELITE,        // 精英概率 value
-        REGEN,        // 脱战回血：每秒 value
-        ANGER,        // 中立转敌对
-        BREAK_BLOCK,  // 拆方块
-        NIGHT,        // 永夜
-        FOG,          // 视野
-        DARK,         // 暗角
-        ORE,          // 矿物掉落 * value
-        NO_ENCHANT,   // 禁附魔
-        SEAL,         // 下界封印
-        DRAGON_HP,    // 龙生命 * value
-        DRAGON_CRYSTAL,
-        DRAGON_ADDS,
-        HARDCORE      // 一命
+        // --- A 自身 ---
+        FLESH, BLUNT, VULNERABLE, SLOW, MINE, HEAL, HUNGER,
+        NAKED, BAN_CONSUME, RAW_ONLY, POISON_HIT,
+        // --- B 敌人 ---
+        ENEMY_HP, ENEMY_ARMOR, ENEMY_ATK, ENEMY_SPD, SWARM, ELITE,
+        HUNTER, HIGH_PRESSURE, REGEN, ANGER, BREAK_BLOCK,
+        // --- C 环境 ---
+        NIGHT, FOG, DARK, ORE, NO_ENCHANT, SEAL,
+        // --- D 终局 ---
+        DRAGON_HP, DRAGON_CRYSTAL, DRAGON_ADDS,
+        // --- E 规则 ---
+        HARDCORE,
+        // --- S 支援 ---
+        SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE
     }
 
-    public record Contract(String id, String name, int score, Effect effect, double value, String group) {}
+    public record Contract(String id, String name, int score, Effect effect, double value, String group) {
+        public boolean isSupport() {
+            return switch (effect) {
+                case SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE -> true;
+                default -> false;
+            };
+        }
+    }
 
     private static final Map<String, Contract> BY_ID = new LinkedHashMap<>();
 
@@ -54,16 +52,19 @@ public final class ContractRegistry {
     public static void init() {
         if (!BY_ID.isEmpty()) return;
 
-        // ---- A. 自身削弱 ----
+        // ================= A 自身削弱 =================
         add("flesh1", "血肉之躯 I",  1, Effect.FLESH, 0.80, "flesh");
         add("flesh2", "血肉之躯 II", 2, Effect.FLESH, 0.60, "flesh");
         add("flesh3", "血肉之躯 III",3, Effect.FLESH, 0.40, "flesh");
+
         add("blunt",  "钝刃",        2, Effect.BLUNT, 0.70, null);
         add("vuln",   "破甲",        2, Effect.VULNERABLE, 1.30, null);
         add("slow",   "迟缓",        1, Effect.SLOW, 0.75, null);
+
         add("mine1",  "疲劳 I",      1, Effect.MINE, 0.80, "fatigue");
         add("mine2",  "疲劳 II",     2, Effect.MINE, 0.60, "fatigue");
         add("mine3",  "疲劳 III",    3, Effect.MINE, 0.40, "fatigue");
+
         add("noheal", "禁疗",        2, Effect.HEAL, 0.50, null);
         add("hunger", "空腹",        1, Effect.HUNGER, 3.00, null);
         add("naked",  "赤裸",        3, Effect.NAKED, 1.00, null);
@@ -71,25 +72,44 @@ public final class ContractRegistry {
         add("rawonly","铁胃",        1, Effect.RAW_ONLY, 1.00, null);
         add("poison", "中毒",        2, Effect.POISON_HIT, 1.00, null);
 
-        // ---- B. 敌人强化（阶段 2 生效）----
+        // ================= B 敌人强化 =================
         add("ehp",    "精锐",        1, Effect.ENEMY_HP, 1.50, null);
         add("earmor", "重甲",        2, Effect.ENEMY_ARMOR, 8.00, null);
         add("eatk",   "狂暴",        2, Effect.ENEMY_ATK, 1.50, null);
         add("espd",   "疾行",        2, Effect.ENEMY_SPD, 1.30, null);
         add("swarm",  "增殖",        3, Effect.SWARM, 1.50, null);
+        add("highp",  "高压",        2, Effect.HIGH_PRESSURE, 1.00, null);
+        add("hunter", "猎手",        1, Effect.HUNTER, 1.50, null);
         add("elite",  "精英",        3, Effect.ELITE, 0.10, null);
 
-        // ---- C. 环境（阶段 2）----
+        add("regen1", "充血 I",      2, Effect.REGEN, 0.05, "regen");   // 14秒后每秒5%
+        add("regen2", "充血 II",     3, Effect.REGEN, 0.10, "regen");   // 10秒后每秒10%
+
+        add("anger",  "愤怒",        3, Effect.ANGER, 1.00, null);
+        add("breakb", "爆破",        3, Effect.BREAK_BLOCK, 1.00, null);
+
+        // ================= C 环境与进程 =================
         add("night",  "永夜",        3, Effect.NIGHT, 1.00, null);
-        add("fog",    "迷雾",        1, Effect.FOG, 8.00, null);
+        add("fog",    "迷雾",        1, Effect.FOG, 8.00, "sight");
+        add("dark",   "黑暗",        2, Effect.DARK, 1.00, "sight");
         add("ore",    "贫瘠",        2, Effect.ORE, 0.50, null);
         add("noenc",  "禁附",        2, Effect.NO_ENCHANT, 1.00, null);
+        add("seal",   "封印",        3, Effect.SEAL, 1.00, null);
 
-        // ---- D. 终局（阶段 3）----
-        add("dragon", "龙威",        2, Effect.DRAGON_HP, 1.50, null);
+        // ================= D 终局强化 =================
+        add("dragon",  "龙威",       2, Effect.DRAGON_HP, 1.50, null);
+        add("crystal", "水晶",       2, Effect.DRAGON_CRYSTAL, 2.00, null);
+        add("adds",    "群龙",       3, Effect.DRAGON_ADDS, 1.00, null);
 
-        // ---- E. 规则 ----
+        // ================= E 规则变更 =================
         add("hardcore", "极限模式",  3, Effect.HARDCORE, 1.00, "immortal");
+
+        // ================= S 支援（负分） =================
+        add("supfood", "前线补给",  -1, Effect.SUP_FOOD, 16, null);
+        add("supgear", "工坊援助",  -2, Effect.SUP_GEAR, 1, null);
+        add("supnight","侦察支援",  -1, Effect.SUP_NIGHTVISION, 1, "sight");
+        add("suptorch","应急储备",  -2, Effect.SUP_TORCH, 32, null);
+        add("suprevive","返魂之约", -3, Effect.SUP_REVIVE, 1, "immortal");
     }
 
     private static void add(String id, String name, int score, Effect effect, double value, String group) {
@@ -105,4 +125,23 @@ public final class ContractRegistry {
         for (Contract c : BY_ID.values()) if (c.effect() == e) out.add(c);
         return out;
     }
+
+    /** 理论最高风险分（互斥组各取最高档，不含支援负分） */
+    public static int maxScore() {
+        Map<String, Integer> groupMax = new LinkedHashMap<>();
+        int sum = 0;
+        for (Contract c : BY_ID.values()) {
+            if (c.isSupport()) continue;
+            if (c.group() != null) {
+                groupMax.merge(c.group(), c.score(), Math::max);
+            } else {
+                sum += c.score();
+            }
+        }
+        for (int v : groupMax.values()) sum += v;
+        return sum;
+    }
+
+    /** 合约数量 */
+    public static int size() { return BY_ID.size(); }
 }
