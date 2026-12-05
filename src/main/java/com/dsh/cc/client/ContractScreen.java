@@ -122,8 +122,7 @@ public class ContractScreen extends Screen {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
-        // 每帧强制切到 GUI 光标模式（= 系统桌面光标，释放鼠标）
-        MouseGrabHelper.ensureGuiCursor(mc);
+
         var run = RunManager.get(mc.player);
         var font = mc.font;
 
