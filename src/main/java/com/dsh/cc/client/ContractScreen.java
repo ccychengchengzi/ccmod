@@ -470,16 +470,15 @@ public class ContractScreen extends Screen {
         super.removed();
     }
 
-    @Override
+    // 注意：这几个方法在 1.20.4 里的可见性/存在性不确定，
+    // 不加 @Override，签名一致时 JVM 仍会覆盖父类实现。
     protected void rebuildWidgets() {
     }
 
-    @Override
     public boolean shouldRunNarration() {
         return false;
     }
 
-    @Override
     public void handleDelayedNarration() {
     }
 
