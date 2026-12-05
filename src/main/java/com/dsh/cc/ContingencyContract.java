@@ -3,6 +3,7 @@ package com.dsh.cc;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
@@ -29,6 +30,17 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHeal);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDeath);
         NeoForge.EVENT_BUS.addListener(MobEvents::onFinalizeSpawn);
+
+        // 客户端命令：反射挂载，避免服务端加载客户端类
+        if (FMLEnvironment.dist.isClient()) {
+            try {
+                Class<?> cls = Class.forName("com.dsh.cc.client.ClientCommands");
+                NeoForge.EVENT_BUS.register(cls);
+                LOG.info("[危机合约] client commands registered");
+            } catch (Throwable t) {
+                LOG.warn("[危机合约] client commands unavailable: {}", t.toString());
+            }
+        }
 
         LOG.info("[危机合约] loaded with {} contracts", ContractRegistry.all().size());
     }
