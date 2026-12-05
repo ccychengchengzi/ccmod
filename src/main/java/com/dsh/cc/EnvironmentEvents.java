@@ -55,28 +55,13 @@ public final class EnvironmentEvents {
             }
         }
 
-        // 愤怒：把附近中立生物持续转为敌对
-        if (RunManager.has(p, Effect.ANGER) && p.level().getGameTime() % 20 == 0) {
-            for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
-                    p.getBoundingBox().inflate(48))) {
-                if (e instanceof net.minecraft.world.entity.monster.Enemy) continue;
-                if (e instanceof net.minecraft.world.entity.animal.Animal) continue;
-                try {
-                    if (e instanceof net.minecraft.world.entity.NeutralMob nm) {
-                        nm.setPersistentAngerTarget(p.getUUID());
-                        nm.startPersistentAngerTimer();
-                    }
-                    e.setTarget(p);
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-        // 黑暗：持续 DARKNESS
+        // 黑暗：用"失明"实现视野压缩（2 分档，比迷雾更强）
         if (RunManager.has(p, Effect.DARK)) {
-            var dk = p.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
-            if (dk == null || dk.getDuration() < 200) {
+            var bl = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+            if (bl == null || bl.getDuration() < 200) {
+                // 额外提高黑暗感：短周期盲视
                 p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.DARKNESS, 400, 1, false, false));
+                        net.minecraft.world.effect.MobEffects.BLINDNESS, 300, 0, false, false));
             }
         }
 
