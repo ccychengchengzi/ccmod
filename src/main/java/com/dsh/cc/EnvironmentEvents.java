@@ -30,10 +30,13 @@ public final class EnvironmentEvents {
                     Integer.MAX_VALUE, 0, false, false));
         }
 
-        // 迷雾：只保留文字提示（DARKNESS 会闪烁，已移除）
-        if (RunManager.has(p, Effect.FOG) && p.level().getGameTime() % 200 == 0) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "§8[迷雾] 视野模糊"), true);
+        // 迷雾：短周期失明（比黑暗轻）
+        if (RunManager.has(p, Effect.FOG)) {
+            var bl = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+            if (bl == null || bl.getDuration() < 60) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.BLINDNESS, 80, 0, false, false));
+            }
         }
 
         // 饥饿：按倍率额外扣饱食度（1.5x / 1.75x / 2.0x）
