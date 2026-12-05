@@ -1,74 +1,68 @@
 package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Effect;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.level.LevelTickEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.server.ServerTickEvent;
 
 /**
  * 环境类效果：
- *  - 迷雾：视距限制（客户端处理渲染，这里给提示）
  *  - 夜视支援
- *  - 贫瘠：矿物 50% 概率不掉
- *  - 禁附：用附魔台 / 铁砧时取消
- *
- * 只用 LevelTickEvent（1.20.4 确定存在），避免玩家 tick 事件兼容问题。
+ *  - 迷雾提示
+ *  - 贫瘠：矿物 50% 概率挖了不掉
+ *  - 禁附：禁止使用附魔台与铁砧
  */
 public final class EnvironmentEvents {
 
     private EnvironmentEvents() {}
 
     @SubscribeEvent
-    public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
-        if (level.getGameTime() % 20 != 0) return;
+    public static void onServerTick(ServerTickEvent.Post event) {
+        for (ServerLevel level : event.getServer().getAllLevels()) {
+            if (level.getGameTime() % 20 != 0) continue;
 
-        for (ServerPlayer sp : level.players()) {
-            // 夜视支援：保底给夜视
-            if (RunManager.has(sp, Effect.SUP_NIGHTVISION)) {
-                if (!sp.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
-                    sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.NIGHT_VISION,
-                            Integer.MAX_VALUE, 0, false, false));
+            for (Player p : level.players()) {
+                if (RunManager.has(p, Effect.SUP_NIGHTVISION)) {
+                    if (!p.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
+                        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                                net.minecraft.world.effect.MobEffects.NIGHT_VISION,
+                                Integer.MAX_VALUE, 0, false, false));
+                    }
                 }
-            }
 
-            // 迷雾：每 5 秒提示一次
-            if (RunManager.has(sp, Effect.FOG) && level.getGameTime() % 100 == 0) {
-                ContractRegistry.Contract c = RunManager.firstOf(sp, Effect.FOG);
-                int dist = c != null ? (int) c.value() : 8;
-                sp.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "§8[迷雾] 视野受限 " + dist + " 格"), true);
+                if (RunManager.has(p, Effect.FOG) && level.getGameTime() % 100 == 0) {
+                    ContractRegistry.Contract c = RunManager.firstOf(p, Effect.FOG);
+                    int dist = c != null ? (int) c.value() : 8;
+                    p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                            "§8[迷雾] 视野受限 " + dist + " 格"), true);
+                }
             }
         }
     }
 
-    /** 贫瘠 + 禁附：方块破坏拦截 */
     @SubscribeEvent
-    public static void onBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.isCanceled()) return;
-        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
-        if (!(event.getPlayer() instanceof Player p)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        Player p = event.getPlayer();
+        if (p == null) return;
 
         var state = event.getState();
 
-        // 贫瘠：矿物 50% 概率挖了也没用
-        if (RunManager.has(p, Effect.ORE) && isOre(state)) {
-            if (level.getRandom().nextBoolean()) {
-                event.setCanceled(true);
-            }
+        if (RunManager.has(p, Effect.ORE) && isOre(state) && level.getRandom().nextBoolean()) {
+            event.setCanceled(true);
             return;
         }
 
-        // 禁附：禁止破坏附魔台（变相禁用）
-        if (RunManager.has(p, Effect.NO_ENCHANT)) {
-            if (state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE)) {
-                event.setCanceled(true);
-                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "§c[禁附] 无法使用附魔台"), true);
-            }
+        if (RunManager.has(p, Effect.NO_ENCHANT)
+                && state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE)) {
+            event.setCanceled(true);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "§c[禁附] 无法破坏附魔台"), true);
         }
     }
 
@@ -83,9 +77,8 @@ public final class EnvironmentEvents {
                 || state.is(BlockTags.COPPER_ORES);
     }
 
-    /** 禁附：拦截打开附魔台 */
     @SubscribeEvent
-    public static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Player p = event.getEntity();
         if (p.level().isClientSide()) return;
         if (!RunManager.has(p, Effect.NO_ENCHANT)) return;
