@@ -166,10 +166,21 @@ public class ContractScreen extends Screen {
         g.drawString(font, "危 机 合 约", pageX + 8, pageY + 7, GuiTheme.C_TEXT, false);
 
         int tier = GuiTheme.scoreTier(run.score());
-        g.drawString(font, "已选 " + run.ids.size() + " 条 · 风险分 " + run.score(),
-                pageX + 110, pageY + 7, GuiTheme.C_TEXT_MUTED, false);
+        String mid = "已选 " + run.ids.size() + " 条 · 风险分 " + run.score();
+        g.drawString(font, mid, pageX + 110, pageY + 7, GuiTheme.C_TEXT_MUTED, false);
+
+        // 建议人数 + 难度
+        int need = GuiTheme.suggestedPlayers(run.score());
+        String diff = GuiTheme.difficultyLabel(run.score());
+        String tip = need + "人 · " + diff;
+        int tipColor = run.score() >= 46 ? 0xFFFF6B6B
+                : run.score() >= 31 ? 0xFFFFB347
+                : run.score() >= 21 ? 0xFFFFD86B
+                : GuiTheme.C_TEXT_MUTED;
+        g.drawString(font, tip, pageX + pageW - 100, pageY + 7, tipColor, false);
+
         g.drawString(font, String.valueOf(run.score()),
-                pageX + pageW - 44, pageY + 7, GuiTheme.tierColor(tier), true);
+                pageX + pageW - 24, pageY + 7, GuiTheme.tierColor(tier), true);
 
         renderLeftPanel(g, mouseX, mouseY, font, run);
 
@@ -202,6 +213,16 @@ public class ContractScreen extends Screen {
         String sc = String.valueOf(run.score());
         g.drawString(font, sc, cx - font.width(sc) / 2, cy + 4, 0xFF04121C, false);
         cy += 20;
+
+        // 建议人数 + 难度
+        int need = GuiTheme.suggestedPlayers(run.score());
+        String needStr = need + " 人 · " + GuiTheme.difficultyLabel(run.score());
+        int needColor = run.score() >= 46 ? 0xFFFF6B6B
+                : run.score() >= 31 ? 0xFFFFB347
+                : run.score() >= 21 ? 0xFFFFD86B
+                : GuiTheme.C_TEXT_MUTED;
+        g.drawString(font, needStr, cx - font.width(needStr) / 2, cy, needColor, false);
+        cy += 12;
 
         // 按钮（14px 高，间距 2）
         int btnX = leftX + 6;
