@@ -40,6 +40,8 @@ public class ContractScreen extends Screen {
     private float dragStartScroll = 0f;
     private int dragRow = -1;
 
+    private boolean mouseReleasedOnce = false;
+
     private int hoveredRow = -1;
     private int hoveredIndex = -1;
 
@@ -99,6 +101,16 @@ public class ContractScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
+
+        // 首帧强制释放鼠标，避免光标被游戏锁在屏幕中心
+        if (!mouseReleasedOnce) {
+            mouseReleasedOnce = true;
+            try {
+                mc.mouseHandler.releaseMouse();
+            } catch (Throwable ignored) {
+            }
+        }
+
         var run = RunManager.get(mc.player);
         var font = mc.font;
 
