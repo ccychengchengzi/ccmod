@@ -1,0 +1,567 @@
+package com.dsh.cc.client;
+
+import com.dsh.cc.ContractRegistry;
+import com.dsh.cc.ContractRegistry.Contract;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 合约选择界面（主菜单可用版，不依赖 mc.player）。
+ *
+ * 布局参考明日方舟危机合约：
+ *   左侧  行动地点（地图图标 / 敌方情报 / 说明）
+ *   右上  标签页（全部 / 支援 / 危机）+ 卡片网格
+ *   右下  已选中合约 + 合约影响列表
+ *   底部  总计 + 开始/返回
+ */
+public class MenuContractScreen extends Screen {
+
+    // ======================= 数据 =======================
+
+    private static final class Row {
+        final int score;
+        final List<Contract> fallback = new ArrayList<>();
+        Row(int score) { this.score = score; }
+    }
+
+    private static final class Slot {
+        final String group;
+        final Contract[] byScore = new Contract[4];
+        Slot(String group) { this.group = group; }
+    }
+
+    private static final String[] ALIGN_GROUPS =
+            {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked"};
+
+    private static final String[] TABS = {"全部", "危机", "支援"};
+
+    private final List<Slot> slots = new ArrayList<>();
+    private final List<Row> rows = new ArrayList<>();
+    private final Set<String> selected = new LinkedHashSet<>();
+
+    private int tabIdx = 0;
+
+    /** 保存回调（由调用方提供） */
+    private final java.util.function.Consumer<List<String>> onDone;
+    private final Screen parent;
+
+    // ======================= 布局 =======================
+
+    private int pageX, pageY, pageW, pageH;
+    private int leftX, leftY, leftW, leftH;
+    private int gridX, gridY, gridW, gridH;
+    private int infoX, infoY, infoW, infoH;
+    private int bottomY;
+
+    private float scrollX = 0f;
+    private float scrollY = 0f;
+    private int contentW = 0;
+    private int contentH = 0;
+
+    private boolean dragging = false;
+    private float dragStartX = 0f, dragStartY = 0f;
+    private float dragStartScrollX = 0f, dragStartScrollY = 0f;
+
+    private int hoveredRow = -1;
+    private int hoveredCol = -1;
+
+    public MenuContractScreen(Screen parent, java.util.function.Consumer<List<String>> onDone) {
+        super(Component.literal("危机合约"));
+        this.parent = parent;
+        this.onDone = onDone;
+    }
+
+    // ======================= 初始化 =======================
+
+    @Override
+    protected void init() {
+        if (this.minecraft == null) this.minecraft = Minecraft.getInstance();
+        super.init();
+
+        try { MouseGrabHelper.ensureGuiCursor(Minecraft.getInstance()); } catch (Throwable ignored) {}
+
+        slots.clear();
+        rows.clear();
+        for (int s = 1; s <= 3; s++) rows.add(new Row(s));
+        rows.add(new Row(0));
+
+        Map<String, Slot> groupSlots = new LinkedHashMap<>();
+        for (String g : ALIGN_GROUPS) {
+            Slot s = new Slot(g);
+            groupSlots.put(g, s);
+            slots.add(s);
+        }
+
+        for (Contract c : ContractRegistry.all()) {
+            if (c.isSupport()) {
+                rows.get(3).fallback.add(c);
+                continue;
+            }
+            String g = c.group();
+            int sc = Math.max(1, Math.min(3, c.score()));
+            if (g != null && groupSlots.containsKey(g)) {
+                groupSlots.get(g).byScore[sc] = c;
+            } else {
+                rows.get(sc - 1).fallback.add(c);
+            }
+        }
+
+        // ---- 几何 ----
+        pageX = GuiTheme.MARGIN;
+        pageY = GuiTheme.MARGIN;
+        pageW = this.width - GuiTheme.MARGIN * 2;
+        pageH = this.height - GuiTheme.MARGIN * 2;
+
+        bottomY = pageY + pageH - GuiTheme.BOTTOM_H;
+
+        leftW = Math.max(96, pageW / 4);
+        leftX = pageX;
+        leftY = pageY + GuiTheme.TITLE_H;
+        leftH = bottomY - leftY;
+
+        int rightX = leftX + leftW + 4;
+        int rightW = pageX + pageW - rightX;
+
+        // 右侧上部：网格
+        int tabH = 16;
+        gridX = rightX;
+        gridY = leftY + tabH;
+        gridW = rightW;
+        gridH = (leftH - tabH) * 3 / 5;
+
+        // 右侧下部：已选 + 影响
+        infoX = rightX;
+        infoY = gridY + gridH + 2;
+        infoW = rightW;
+        infoH = leftY + leftH - infoY;
+
+        int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
+        int maxCols = slots.size();
+        for (Row r : rows) maxCols = Math.max(maxCols, slots.size() + r.fallback.size());
+        contentW = maxCols * perCard;
+        contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
+
+        scrollX = clampX(scrollX);
+        scrollY = clampY(scrollY);
+    }
+
+    private float clampX(float v) {
+        float visible = gridW - GuiTheme.LABEL_W - 4;
+        float max = Math.min(0f, visible - contentW);
+        return Math.max(max, Math.min(0f, v));
+    }
+
+    private float clampY(float v) {
+        float visible = gridH - 4;
+        float max = Math.min(0f, visible - contentH);
+        return Math.max(max, Math.min(0f, v));
+    }
+
+    // ======================= 渲染 =======================
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+        var font = mc.font;
+
+        g.fill(0, 0, this.width, this.height, 0xFF15100C);
+
+        // 面板
+        g.fill(pageX, pageY, pageX + pageW, pageY + pageH, GuiTheme.C_PANEL);
+        outline(g, pageX, pageY, pageW, pageH, GuiTheme.C_PANEL_EDGE);
+
+        // 标题栏
+        g.fill(pageX, pageY, pageX + pageW, pageY + GuiTheme.TITLE_H, 0xFF241A15);
+        g.drawString(font, "危 机 合 约", pageX + 8, pageY + 7, GuiTheme.C_TEXT, false);
+
+        int score = score();
+        String mid = "已选 " + selected.size() + " · 风险分 " + score
+                + " · " + GuiTheme.suggestedPlayers(score) + "人 · "
+                + GuiTheme.difficultyLabel(score);
+        g.drawString(font, mid, pageX + 100, pageY + 7, GuiTheme.C_TEXT_MUTED, false);
+
+        renderLeft(g, mouseX, mouseY, font);
+        renderTabs(g, mouseX, mouseY, font);
+        renderGrid(g, mouseX, mouseY, font);
+        renderInfo(g, mouseX, mouseY, font);
+        renderBottom(g, mouseX, mouseY, font);
+    }
+
+    private void renderLeft(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
+        g.fill(leftX, leftY, leftX + leftW, leftY + leftH, 0xFF231B16);
+        outline(g, leftX, leftY, leftW, leftH, GuiTheme.C_PANEL_EDGE);
+
+        int cx = leftX + leftW / 2;
+        int y = leftY + 6;
+
+        // 标题
+        String t = "行动地点";
+        g.drawString(font, t, cx - font.width(t) / 2, y, GuiTheme.C_TEXT, false);
+        y += 14;
+
+        // 徽章
+        int score = score();
+        int tier = GuiTheme.scoreTier(score);
+        g.blit(GuiTheme.tierDiamond(tier), cx - 8, y, 0, 0, 16, 16, 16, 16);
+        String sc = String.valueOf(score);
+        g.drawString(font, sc, cx - font.width(sc) / 2, y + 4, 0xFF04121C, false);
+        y += 22;
+
+        // 难度
+        String diff = GuiTheme.suggestedPlayers(score) + " 人 · " + GuiTheme.difficultyLabel(score);
+        g.drawString(font, diff, cx - font.width(diff) / 2, y,
+                score >= 46 ? 0xFFFF6B6B : score >= 31 ? 0xFFFFB347 : GuiTheme.C_TEXT_MUTED, false);
+        y += 16;
+
+        // 两个按钮
+        int bx = leftX + 6;
+        int bw = leftW - 12;
+
+        boolean hMap = inRect(mx, my, bx, y, bw, 16);
+        g.fill(bx, y, bx + bw, y + 16, hMap ? 0xFF3A2C24 : 0xFF2A2119);
+        outline(g, bx, y, bw, 16, GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "▣ 地图选择", bx + 4, y + 4,
+                hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+        y += 18;
+
+        boolean hEnemy = inRect(mx, my, bx, y, bw, 16);
+        g.fill(bx, y, bx + bw, y + 16, hEnemy ? 0xFF3A2C24 : 0xFF2A2119);
+        outline(g, bx, y, bw, 16, GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "◈ 敌方情报", bx + 4, y + 4,
+                hEnemy ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+        y += 22;
+
+        // 说明文字
+        String[] desc = {
+                "选择危机词条会提升",
+                "风险分，同时让这一",
+                "局更困难。",
+                "",
+                "支援词条降低难度，",
+                "但会扣分。"
+        };
+        for (String line : desc) {
+            if (y > leftY + leftH - 8) break;
+            g.drawString(font, line, bx, y, GuiTheme.C_TEXT_DIM, false);
+            y += 10;
+        }
+    }
+
+    private void renderTabs(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
+        int x = gridX;
+        int y = leftY;
+        for (int i = 0; i < TABS.length; i++) {
+            int w = 40;
+            boolean active = (i == tabIdx);
+            boolean hover = inRect(mx, my, x, y, w, 14);
+            int bg = active ? 0xFF3D6A9E : hover ? 0xFF3A2C24 : 0xFF2A2119;
+            g.fill(x, y, x + w, y + 14, bg);
+            outline(g, x, y, w, 14, active ? 0xFF7EC8FF : GuiTheme.C_PANEL_EDGE);
+            int color = active ? 0xFFFFFFFF : GuiTheme.C_TEXT_MUTED;
+            g.drawString(font, TABS[i], x + (w - font.width(TABS[i])) / 2, y + 3, color, false);
+            x += w + 2;
+        }
+    }
+
+    private void renderGrid(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
+        g.fill(gridX, gridY, gridX + gridW, gridY + gridH, 0xFF1E1712);
+        outline(g, gridX, gridY, gridW, gridH, GuiTheme.C_PANEL_EDGE);
+
+        int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
+        int baseX = gridX + GuiTheme.LABEL_W + (int) scrollX;
+        int baseY = gridY + 2 + (int) scrollY;
+
+        for (int ri = 0; ri < rows.size(); ri++) {
+            Row row = rows.get(ri);
+            int y = baseY + ri * (GuiTheme.CARD_H + GuiTheme.GAP);
+
+            // 标签
+            if (row.score == 0) {
+                g.blit(GuiTheme.DIAMOND_BLUE, gridX + 2, y + 14, 0, 0, 16, 16, 16, 16);
+                g.drawString(font, "援", gridX + 6, y + 18, 0xFFB9F0D5, false);
+            } else {
+                g.blit(GuiTheme.tierDiamond(ri), gridX + 2, y + 14, 0, 0, 16, 16, 16, 16);
+                String lab = String.valueOf(row.score);
+                g.drawString(font, lab, gridX + 4 + (16 - font.width(lab)) / 2, y + 18, 0xFF04121C, false);
+            }
+
+            int col = 0;
+            for (Slot slot : slots) {
+                Contract c = slot.byScore[row.score];
+                if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
+                col++;
+            }
+            for (Contract c : row.fallback) {
+                drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
+                col++;
+            }
+        }
+
+        // 悬停提示
+        if (hoveredRow >= 0 && hoveredCol >= 0) {
+            Contract c = contractAt(hoveredRow, hoveredCol);
+            if (c != null) {
+                List<Component> tip = new ArrayList<>();
+                tip.add(Component.literal(c.name() + "  " + (c.score() >= 0 ? "+" : "") + c.score() + " 分"));
+                tip.add(Component.literal(ContractScreen.descOf(c)));
+                g.renderTooltip(font, tip, java.util.Optional.empty(), mx, my);
+            }
+        }
+    }
+
+    private void drawCard(GuiGraphics g, net.minecraft.client.gui.Font font, Contract c,
+                          int x, int y, int mx, int my, int ri, int col) {
+        // 标签页过滤
+        if (tabIdx == 1 && (c.isSupport() || c.score() < 0)) return;
+        if (tabIdx == 2 && !c.isSupport()) return;
+
+        if (y + GuiTheme.CARD_H < gridY || y > gridY + gridH) return;
+        if (x + GuiTheme.CARD_W <= gridX + GuiTheme.LABEL_W || x >= gridX + gridW) return;
+
+        boolean sel = selected.contains(c.id());
+        boolean locked = !sel && isGroupLocked(c);
+        boolean hover = !locked && inRect(mx, my, x, y, GuiTheme.CARD_W, GuiTheme.CARD_H);
+        if (hover) { hoveredRow = ri; hoveredCol = col; }
+
+        var tex = sel ? GuiTheme.CARD_SELECTED : locked ? GuiTheme.CARD_LOCKED : GuiTheme.CARD_NORMAL;
+        g.blit(tex, x, y, 0, 0, GuiTheme.CARD_W, GuiTheme.CARD_H, GuiTheme.CARD_W, GuiTheme.CARD_H);
+
+        String name = c.name();
+        if (font.width(name) > GuiTheme.CARD_W - 4) {
+            name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 6);
+        }
+        int color = sel ? 0xFFFFD39A
+                : locked ? GuiTheme.C_TEXT_DIM
+                : c.isSupport() ? 0xFFB9F0D5
+                : GuiTheme.C_TEXT;
+        g.drawString(font, name, x + (GuiTheme.CARD_W - font.width(name)) / 2,
+                y + GuiTheme.CARD_H - 13, color, false);
+    }
+
+    private void renderInfo(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
+        if (infoH < 20) return;
+
+        int half = infoW / 2;
+        // 左：已选中
+        g.fill(infoX, infoY, infoX + half - 2, infoY + infoH, 0xFF231B16);
+        outline(g, infoX, infoY, half - 2, infoH, GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "已选中合约", infoX + 4, infoY + 4, GuiTheme.C_TEXT_MUTED, false);
+
+        int hx = infoX + 4;
+        int hy = infoY + 16;
+        for (String id : selected) {
+            Contract c = ContractRegistry.byId(id);
+            if (c == null) continue;
+            String s = c.name() + " " + (c.score() >= 0 ? "+" : "") + c.score();
+            if (hy > infoY + infoH - 10) {
+                g.drawString(font, "...", hx, hy, GuiTheme.C_TEXT_DIM, false);
+                break;
+            }
+            g.drawString(font, s, hx, hy, c.isSupport() ? 0xFFB9F0D5 : GuiTheme.C_TEXT, false);
+            hy += 10;
+        }
+        if (selected.isEmpty()) {
+            g.drawString(font, "（无）", hx, hy, GuiTheme.C_TEXT_DIM, false);
+        }
+
+        // 右：合约影响
+        int rx = infoX + half + 2;
+        g.fill(rx, infoY, infoX + infoW, infoY + infoH, 0xFF231B16);
+        outline(g, rx, infoY, half - 2, infoH, GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "合约影响", rx + 4, infoY + 4, GuiTheme.C_TEXT_MUTED, false);
+
+        int iy = infoY + 16;
+        for (String id : selected) {
+            Contract c = ContractRegistry.byId(id);
+            if (c == null) continue;
+            String line = "■ " + ContractScreen.descOf(c);
+            if (font.width(line) > half - 8) line = font.plainSubstrByWidth(line, half - 12);
+            if (iy > infoY + infoH - 10) break;
+            g.drawString(font, line, rx + 4, iy, 0xFFFF9C8F, false);
+            iy += 10;
+        }
+    }
+
+    private void renderBottom(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
+        g.fill(pageX, bottomY, pageX + pageW, bottomY + GuiTheme.BOTTOM_H, 0xFF1A1310);
+        outline(g, pageX, bottomY, pageW, GuiTheme.BOTTOM_H, GuiTheme.C_PANEL_EDGE);
+
+        int score = score();
+        g.drawString(font, "总计", pageX + 8, bottomY + 10, GuiTheme.C_TEXT_MUTED, false);
+        g.drawString(font, String.valueOf(score), pageX + 32, bottomY + 8,
+                GuiTheme.tierColor(GuiTheme.scoreTier(score)), true);
+
+        // 清空
+        int cx = pageX + 70;
+        int cy = bottomY + (GuiTheme.BOTTOM_H - 16) / 2;
+        boolean hClear = inRect(mx, my, cx, cy, 40, 16);
+        g.fill(cx, cy, cx + 40, cy + 16, hClear ? 0xFF4A1F18 : 0xFF2A2119);
+        outline(g, cx, cy, 40, 16, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
+
+        // 确认
+        int gx = pageX + pageW - 76;
+        boolean hGo = inRect(mx, my, gx, cy, 72, 16);
+        g.fill(gx, cy, gx + 72, cy + 16, hGo ? 0xFFE85C00 : 0xFF8A5320);
+        outline(g, gx, cy, 72, 16, hGo ? 0xFFFF9D4D : 0xFF6B4318);
+        g.drawString(font, "确认", gx + 24, cy + 4, 0xFF1A0F04, false);
+    }
+
+    // ======================= 交互 =======================
+
+    private int score() {
+        int s = 0;
+        for (String id : selected) {
+            Contract c = ContractRegistry.byId(id);
+            if (c != null) s += c.score();
+        }
+        return s;
+    }
+
+    private boolean isGroupLocked(Contract c) {
+        if (c.group() == null) return false;
+        for (String id : selected) {
+            Contract o = ContractRegistry.byId(id);
+            if (o != null && c.group().equals(o.group())) return true;
+        }
+        return false;
+    }
+
+    private Contract contractAt(int ri, int col) {
+        Row row = rows.get(ri);
+        if (col < slots.size()) return slots.get(col).byScore[row.score];
+        int idx = col - slots.size();
+        return idx >= 0 && idx < row.fallback.size() ? row.fallback.get(idx) : null;
+    }
+
+    static boolean inRect(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + w, y + 1, color);
+        g.fill(x, y + h - 1, x + w, y + h, color);
+        g.fill(x, y, x + 1, y + h, color);
+        g.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        // 标签页
+        int tx = gridX;
+        for (int i = 0; i < TABS.length; i++) {
+            if (inRect(mx, my, tx, leftY, 40, 14)) {
+                tabIdx = i;
+                return true;
+            }
+            tx += 42;
+        }
+
+        // 左侧按钮
+        int bx = leftX + 6;
+        int bw = leftW - 12;
+        int by = leftY + 6 + 14 + 22 + 16;
+        if (inRect(mx, my, bx, by, bw, 16)) {
+            if (this.minecraft != null) this.minecraft.setScreen(new MapPreviewScreen(this));
+            return true;
+        }
+        by += 18;
+        if (inRect(mx, my, bx, by, bw, 16)) {
+            if (this.minecraft != null) this.minecraft.setScreen(new EnemyIntelScreen(this));
+            return true;
+        }
+
+        // 卡片
+        if (hoveredRow >= 0 && hoveredCol >= 0) {
+            Contract c = contractAt(hoveredRow, hoveredCol);
+            if (c != null) {
+                if (button == 0) {
+                    if (isGroupLocked(c)) return true;
+                    if (!selected.add(c.id())) selected.remove(c.id());
+                } else if (button == 1) {
+                    selected.remove(c.id());
+                }
+                return true;
+            }
+        }
+
+        int cy = bottomY + (GuiTheme.BOTTOM_H - 16) / 2;
+
+        // 清空
+        if (inRect(mx, my, pageX + 70, cy, 40, 16)) {
+            selected.clear();
+            return true;
+        }
+
+        // 确认
+        if (inRect(mx, my, pageX + pageW - 76, cy, 72, 16)) {
+            if (onDone != null) onDone.accept(new ArrayList<>(selected));
+            if (this.minecraft != null) this.minecraft.setScreen(parent);
+            return true;
+        }
+
+        // 拖动
+        if (inRect(mx, my, gridX, gridY, gridW, gridH)) {
+            dragging = true;
+            dragStartX = (float) mx;
+            dragStartY = (float) my;
+            dragStartScrollX = scrollX;
+            dragStartScrollY = scrollY;
+            return true;
+        }
+
+        return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (dragging) {
+            float ddx = (float) mx - dragStartX;
+            float ddy = (float) my - dragStartY;
+            if (Math.abs(ddx) > 3) scrollX = clampX(dragStartScrollX + ddx);
+            if (Math.abs(ddy) > 3) scrollY = clampY(dragStartScrollY + ddy);
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        dragging = false;
+        return super.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (inRect(mx, my, gridX, gridY, gridW, gridH)) {
+            scrollY = clampY(scrollY + (float) sy * 16f);
+            return true;
+        }
+        return super.mouseScrolled(mx, my, sx, sy);
+    }
+
+    @Override
+    public void onClose() {
+        if (this.minecraft != null) this.minecraft.setScreen(parent);
+    }
+
+    protected void rebuildWidgets() {}
+    public boolean shouldRunNarration() { return false; }
+    public void handleDelayedNarration() {}
+    @Override public boolean isPauseScreen() { return true; }
+
+    /** 已选中的合约（供外部读取） */
+    public List<String> selectedIds() {
+        return new ArrayList<>(selected);
+    }
+}
