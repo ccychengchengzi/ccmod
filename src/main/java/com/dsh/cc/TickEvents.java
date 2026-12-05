@@ -2,27 +2,19 @@ package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.ContractRegistry.Effect;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 服务端每 tick 处理：
- *  - 充血：敌人脱战后每秒回血
- *  - 爆破：敌人破坏挡路方块
- *  - 永夜：锁定时间
- *
- * 用 ServerTickEvent（1.20.4 确定存在），遍历服务器所有维度。
+ * 充血 + 爆破 + 永夜：用实体 tick 驱动（LivingEvent.LivingTickEvent 在 1.20.4 确定存在）。
  */
 public final class TickEvents {
 
@@ -38,85 +30,73 @@ public final class TickEvents {
         REGEN_ACC.remove(e.getUUID());
     }
 
+    /** 每个敌对生物 tick 时检查：充血 / 爆破 */
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
-        MinecraftServer server = event.getServer();
+    public static void onMobTick(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Mob mob)) return;
+        if (mob.level().isClientSide()) return;
+        if (!(mob instanceof Enemy)) return;
+        if (mob.isDeadOrDying()) return;
+        if (mob.level().getGameTime() % 20 != 0) return;
 
-        for (ServerLevel level : server.getAllLevels()) {
-            // 永夜
-            if (isNightLocked(level)) {
-                level.setDayTime(18000);
-            }
+        Player near = mob.level().getNearestPlayer(mob, 48);
+        if (near == null) return;
 
-            if (level.getGameTime() % 20 != 0) continue;
-
-            Player ref = null;
-            for (Player p : level.players()) {
-                if (!p.isSpectator()) { ref = p; break; }
-            }
-            if (ref == null) continue;
-
-            handleRegen(level, ref);
-            handleBreakBlocks(level, ref);
-        }
+        handleRegen(mob, near);
+        handleBreak(mob, near);
     }
 
-    private static boolean isNightLocked(ServerLevel level) {
-        for (Player p : level.players()) {
-            if (RunManager.has(p, Effect.NIGHT)) return true;
-        }
-        return false;
+    /** 玩家 tick：永夜锁定由客户端日出控制，这里靠玩家位置判断并改时间 */
+    @SubscribeEvent
+    public static void onPlayerTick(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Player p)) return;
+        if (p.level().isClientSide()) return;
+        if (p.level().getGameTime() % 200 != 0) return;
+        if (!RunManager.has(p, Effect.NIGHT)) return;
+        if (!(p.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
+        sl.setDayTime(18000);
     }
 
     // ======================= 充血 =======================
 
-    private static void handleRegen(ServerLevel level, Player ref) {
-        Contract regen = RunManager.firstOf(ref, Effect.REGEN);
+    private static void handleRegen(Mob mob, Player near) {
+        Contract regen = RunManager.firstOf(near, Effect.REGEN);
         if (regen == null) return;
 
         double perSec = regen.value();
         long delayTicks = perSec >= 0.10 ? 200 : 280;
 
-        for (Mob mob : level.getEntitiesOfClass(Mob.class, ref.getBoundingBox().inflate(48))) {
-            if (!(mob instanceof Enemy)) continue;
-            if (mob.isDeadOrDying()) continue;
+        long last = mob.getPersistentData().getLong(LAST_HURT_KEY);
+        if (mob.level().getGameTime() - last < delayTicks) return;
 
-            long last = mob.getPersistentData().getLong(LAST_HURT_KEY);
-            if (level.getGameTime() - last < delayTicks) continue;
+        float max = mob.getMaxHealth();
+        if (mob.getHealth() >= max) return;
 
-            float max = mob.getMaxHealth();
-            if (mob.getHealth() >= max) continue;
-
-            int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0)
-                    + (int) Math.round(max * perSec * 100);
-            int gain = acc / 100;
-            REGEN_ACC.put(mob.getUUID(), acc % 100);
-            if (gain > 0) mob.setHealth(Math.min(max, mob.getHealth() + gain));
-        }
+        int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0)
+                + (int) Math.round(max * perSec * 100);
+        int gain = acc / 100;
+        REGEN_ACC.put(mob.getUUID(), acc % 100);
+        if (gain > 0) mob.setHealth(Math.min(max, mob.getHealth() + gain));
     }
 
     // ======================= 爆破 =======================
 
-    private static void handleBreakBlocks(ServerLevel level, Player ref) {
-        if (!RunManager.has(ref, Effect.BREAK_BLOCK)) return;
+    private static void handleBreak(Mob mob, Player near) {
+        if (!RunManager.has(near, Effect.BREAK_BLOCK)) return;
+        if (near.distanceTo(mob) > 16) return;
+        if (mob.getNavigation().isDone()) return;
 
-        for (Mob mob : level.getEntitiesOfClass(Mob.class, ref.getBoundingBox().inflate(16))) {
-            if (!(mob instanceof Enemy)) continue;
-            if (mob.isDeadOrDying()) continue;
-            if (mob.getNavigation().isDone()) continue;
+        var pos = mob.blockPosition().relative(mob.getDirection());
+        var state = mob.level().getBlockState(pos);
+        if (state.isAir()) return;
+        if (!MobBreaker.canBreak(state)) return;
 
-            var pos = mob.blockPosition().relative(mob.getDirection());
-            var state = level.getBlockState(pos);
-            if (state.isAir()) continue;
-            if (!MobBreaker.canBreak(state)) continue;
-
-            int prog = BREAK_PROGRESS.getOrDefault(mob.getUUID(), 0) + 1;
-            if (prog >= 2) {
-                level.destroyBlock(pos, false);
-                BREAK_PROGRESS.put(mob.getUUID(), 0);
-            } else {
-                BREAK_PROGRESS.put(mob.getUUID(), prog);
-            }
+        int prog = BREAK_PROGRESS.getOrDefault(mob.getUUID(), 0) + 1;
+        if (prog >= 2) {
+            mob.level().destroyBlock(pos, false);
+            BREAK_PROGRESS.put(mob.getUUID(), 0);
+        } else {
+            BREAK_PROGRESS.put(mob.getUUID(), prog);
         }
     }
 }
