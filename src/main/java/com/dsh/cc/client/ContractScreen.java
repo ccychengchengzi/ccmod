@@ -103,7 +103,7 @@ public class ContractScreen extends Screen {
         var font = mc.font;
 
         // 整屏压暗
-        g.fill(0, 0, this.width, this.height, GuiTheme.C_BG_DIM);
+        g.fill(0, 0, this.width, this.height, 0x99000000);
 
         // 面板底
         g.fill(pageX, pageY, pageX + pageW, pageY + pageH, GuiTheme.C_PANEL);
@@ -400,6 +400,19 @@ public class ContractScreen extends Screen {
             }
         }
         return super.mouseScrolled(mx, my, sx, sy);
+    }
+
+    /** 鼠标移动：必须显式转发给父类，否则某些环境下光标会被重置 */
+    @Override
+    public void mouseMoved(double mx, double my) {
+        super.mouseMoved(mx, my);
+    }
+
+    @Override
+    public void removed() {
+        dragging = false;
+        dragRow = -1;
+        super.removed();
     }
 
     @Override
