@@ -24,6 +24,7 @@ public final class ContractRegistry {
         FLESH, BLUNT, VULNERABLE, SLOW, MINE, HEAL, HUNGER,
         NAKED, BAN_CONSUME, RAW_ONLY, POISON_HIT,
         DURABILITY,
+        ADAPT,
         // --- B 敌人 ---
         ENEMY_HP, ENEMY_ARMOR, ENEMY_ATK, ENEMY_SPD, SWARM, ELITE,
         HUNTER, HIGH_PRESSURE, REGEN, ANGER, BREAK_BLOCK,
@@ -78,6 +79,10 @@ public final class ContractRegistry {
         add("break1", "破损 I",      1, Effect.DURABILITY, 1.10, "wear");
         add("break2", "破损 II",     2, Effect.DURABILITY, 1.30, "wear");
         add("break3", "破损 III",    3, Effect.DURABILITY, 1.50, "wear");
+
+        add("adapt1", "适应 I",      1, Effect.ADAPT, 0.10, "adapt");
+        add("adapt2", "适应 II",     2, Effect.ADAPT, 0.25, "adapt");
+        add("adapt3", "适应 III",    3, Effect.ADAPT, 0.50, "adapt");
 
         // ================= B 敌人强化 =================
         add("ehp",    "精锐",        1, Effect.ENEMY_HP, 1.50, null);
