@@ -110,10 +110,10 @@ public class MapPreviewScreen extends Screen {
                 hBack ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
 
         // 确认
-        boolean hOk = inRect(mouseX, mouseY, x + w - 120, y + h - 22, 56, 16);
-        g.fill(x + w - 120, y + h - 22, x + w - 64, y + h - 6, hOk ? 0xFFE85C00 : 0xFF8A5320);
-        outline(g, x + w - 120, y + h - 22, 56, 16, hOk ? 0xFFFF9D4D : 0xFF6B4318);
-        g.drawString(font, "确定", x + w - 106, y + h - 18, 0xFF1A0F04, false);
+        boolean hOk = inRect(mouseX, mouseY, x + w - 136, y + h - 22, 72, 16);
+        g.fill(x + w - 136, y + h - 22, x + w - 64, y + h - 6, hOk ? 0xFFE85C00 : 0xFF8A5320);
+        outline(g, x + w - 136, y + h - 22, 72, 16, hOk ? 0xFFFF9D4D : 0xFF6B4318);
+        g.drawString(font, "开始行动", x + w - 116, y + h - 18, 0xFF1A0F04, false);
     }
 
     private void drawInput(GuiGraphics g, net.minecraft.client.gui.Font font,
@@ -199,7 +199,7 @@ public class MapPreviewScreen extends Screen {
             this.minecraft.setScreen(parent);
             return true;
         }
-        if (inRect(mx, my, x + w - 120, y + h - 22, 56, 16)) {
+        if (inRect(mx, my, x + w - 136, y + h - 22, 72, 16)) {
             save();
             WorldLauncher.create(this.minecraft);
             return true;
