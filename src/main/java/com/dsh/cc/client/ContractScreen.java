@@ -78,6 +78,7 @@ public class ContractScreen extends Screen {
         slots.clear();
         rows.clear();
         for (int s = 1; s <= 3; s++) rows.add(new Row(s));
+        rows.add(new Row(0));   // 支援行
 
         // 1) 先放对齐系列：每个 group 一列
         Map<String, Slot> groupSlots = new LinkedHashMap<>();
@@ -88,14 +89,18 @@ public class ContractScreen extends Screen {
         }
 
         // 2) 把每条合约塞进对应槽位
-        List<Contract> leftovers = new ArrayList<>();
         for (Contract c : ContractRegistry.all()) {
+            if (c.isSupport()) {
+                rows.get(3).fallback.add(c);      // 支援行
+                continue;
+            }
             String g = c.group();
             if (g != null && groupSlots.containsKey(g)) {
                 int sc = Math.max(1, Math.min(3, c.score()));
                 groupSlots.get(g).byScore[sc] = c;
             } else {
-                leftovers.add(c);
+                int sc = Math.max(1, Math.min(3, c.score()));
+                rows.get(sc - 1).fallback.add(c);
             }
         }
 
@@ -234,10 +239,15 @@ public class ContractScreen extends Screen {
             int y = cardAreaY + ri * (GuiTheme.CARD_H + GuiTheme.GAP);
 
             // 行标签
-            g.blit(GuiTheme.tierDiamond(ri), cardAreaX, y + 16, 0, 0, 16, 16, 16, 16);
-            String lab = String.valueOf(row.score);
-            g.drawString(font, lab, cardAreaX + 2 + (16 - font.width(lab)) / 2, y + 20, 0xFF04121C, false);
-            g.drawString(font, "分", cardAreaX + 19, y + 21, GuiTheme.C_TEXT_DIM, false);
+            if (row.score == 0) {
+                // 支援行：绿色菱形 + "援"
+                g.blit(GuiTheme.DIAMOND_BLUE, cardAreaX, y + 14, 0, 0, 16, 16, 16, 16);
+                g.drawString(font, "援", cardAreaX + 4, y + 18, 0xFFB9F0D5, false);
+            } else {
+                g.blit(GuiTheme.tierDiamond(ri - 1), cardAreaX, y + 14, 0, 0, 16, 16, 16, 16);
+                String lab = String.valueOf(row.score);
+                g.drawString(font, lab, cardAreaX + 2 + (16 - font.width(lab)) / 2, y + 18, 0xFF04121C, false);
+            }
 
             int col = 0;
             // 1) 对齐槽位（多档系列在这一列）
@@ -310,6 +320,7 @@ public class ContractScreen extends Screen {
         }
         int color = selected ? 0xFFFFD39A
                 : locked ? GuiTheme.C_TEXT_DIM
+                : c.isSupport() ? 0xFFB9F0D5
                 : GuiTheme.C_TEXT;
         int nx = x + (GuiTheme.CARD_W - font.width(name)) / 2;
         g.drawString(font, name, nx, y + GuiTheme.CARD_H - 13, color, false);
@@ -529,7 +540,23 @@ public class ContractScreen extends Screen {
             case ORE -> "矿物掉落数量减半";
             case NO_ENCHANT -> "禁止使用附魔台与铁砧";
             case DRAGON_HP -> "末影龙生命值提升 " + Math.round((c.value() - 1) * 100) + "%";
+            case HIGH_PRESSURE -> "敌人随机携带灼烧 / 中毒 / 击退词缀";
+            case HUNTER -> "敌人索敌范围提升 50%，会主动追人";
+            case REGEN -> c.value() >= 0.10
+                    ? "敌人 10 秒未受伤后，每秒回复 10% 生命"
+                    : "敌人 14 秒未受伤后，每秒回复 5% 生命";
+            case ANGER -> "所有中立与友方生物转为敌对";
+            case BREAK_BLOCK -> "敌人可破坏阻挡路径的方块";
+            case DARK -> "屏幕暗角，亮度感知降低";
+            case SEAL -> "进入下界后每 60 秒封印一格物品";
+            case DRAGON_CRYSTAL -> "末地水晶数量翻倍且会重生";
+            case DRAGON_ADDS -> "末影龙附带小怪增援";
             case HARDCORE -> "一命通关，死亡即行动失败";
+            case SUP_FOOD -> "开局获得 " + (int) c.value() + " 个面包";
+            case SUP_GEAR -> "开局获得铁镐 / 铁剑 / 铁甲各一件";
+            case SUP_NIGHTVISION -> "永久夜视";
+            case SUP_TORCH -> "开局获得 " + (int) c.value() + " 个火把";
+            case SUP_REVIVE -> "死亡后原地复活一次";
             default -> "";
         };
     }
