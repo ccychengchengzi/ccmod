@@ -53,6 +53,7 @@ public class ContractScreen extends Screen {
 
     @Override
     protected void init() {
+        super.init();
         rows.clear();
         Map<Integer, Row> byScore = new LinkedHashMap<>();
         for (int s = 1; s <= 3; s++) {
