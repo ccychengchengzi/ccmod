@@ -137,8 +137,6 @@ public class EnemyIntelScreen extends Screen {
                 g.drawString(font, "速 +" + Math.round((spdMul - 1) * 100) + "%", x + 60, y + 22, 0xFFFF7A6B, false);
             }
         }
-
-        super.render(g, mouseX, mouseY, delta);
     }
 
     @Override
