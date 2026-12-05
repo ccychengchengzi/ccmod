@@ -7,7 +7,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHurtEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
 
 /**
  * 玩家侧事件：属性重施加、破甲、禁疗、挖掘疲劳、死亡、龙结算。
@@ -88,8 +88,4 @@ public final class PlayerEvents {
     }
 
     /** 极限模式下每次受伤都提醒血线（可选，先留着）。 */
-    @SubscribeEvent
-    public static void onTick(PlayerTickEvent.Post event) {
-        // 阶段 2 再做封印 / 充血 / 永夜等持续效果
-    }
 }
