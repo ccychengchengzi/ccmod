@@ -1,6 +1,7 @@
 package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Effect;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -15,6 +16,10 @@ import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+/**
+ * 敌人强化：生成时挂属性。
+ * 阶段 1 只做 生命/护甲/攻击/移速 四项。
+ */
 public final class MobEvents {
 
     private MobEvents() {}
@@ -45,7 +50,7 @@ public final class MobEvents {
         if (hp != 1.0) mob.setHealth(mob.getMaxHealth());
     }
 
-    private static void add(LivingEntity entity, Attribute attr, String tag, double amount) {
+    private static void add(LivingEntity entity, Holder<Attribute> attr, String tag, double amount) {
         AttributeInstance inst = entity.getAttribute(attr);
         if (inst == null) return;
         UUID id = UUID.nameUUIDFromBytes(("cc:" + tag).getBytes(StandardCharsets.UTF_8));
