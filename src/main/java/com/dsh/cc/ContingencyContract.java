@@ -43,6 +43,8 @@ public final class ContingencyContract {
         
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onBlockBreak);
+        NeoForge.EVENT_BUS.addListener(WearEvents::onBlockBreak);
+        NeoForge.EVENT_BUS.addListener(WearEvents::onAttack);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onRightClickBlock);
 
         // 客户端命令：反射挂载，避免服务端加载客户端类
