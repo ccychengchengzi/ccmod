@@ -40,6 +40,7 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(HunterEvents::onMobTick);
         NeoForge.EVENT_BUS.addListener(BreakerEvents::onMobTick);
         NeoForge.EVENT_BUS.addListener(AngerEvents::onMobTick);
+        NeoForge.EVENT_BUS.addListener(SuppressEvents::onMobTick);
         
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onBlockBreak);
