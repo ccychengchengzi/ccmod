@@ -23,6 +23,7 @@ public final class ContractRegistry {
         // --- A 自身 ---
         FLESH, BLUNT, VULNERABLE, SLOW, MINE, HEAL, HUNGER,
         NAKED, BAN_CONSUME, RAW_ONLY, POISON_HIT,
+        DURABILITY,
         // --- B 敌人 ---
         ENEMY_HP, ENEMY_ARMOR, ENEMY_ATK, ENEMY_SPD, SWARM, ELITE,
         HUNTER, HIGH_PRESSURE, REGEN, ANGER, BREAK_BLOCK,
@@ -73,6 +74,10 @@ public final class ContractRegistry {
         add("banuse", "封禁",        2, Effect.BAN_CONSUME, 1.00, null);
         add("rawonly","铁胃",        1, Effect.RAW_ONLY, 1.00, null);
         add("poison", "中毒",        2, Effect.POISON_HIT, 1.00, null);
+
+        add("break1", "破损 I",      1, Effect.DURABILITY, 1.10, "wear");
+        add("break2", "破损 II",     2, Effect.DURABILITY, 1.30, "wear");
+        add("break3", "破损 III",    3, Effect.DURABILITY, 1.50, "wear");
 
         // ================= B 敌人强化 =================
         add("ehp",    "精锐",        1, Effect.ENEMY_HP, 1.50, null);
