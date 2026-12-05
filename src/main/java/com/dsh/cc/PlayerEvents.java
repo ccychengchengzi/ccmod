@@ -91,7 +91,7 @@ public final class PlayerEvents {
     // ======================= 物品使用限制 =======================
 
     private static boolean isFood(ItemStack st) {
-        return !st.isEmpty() && st.get(net.minecraft.core.component.DataComponents.FOOD) != null;
+        return !st.isEmpty() && st.isEdible();
     }
 
     private static boolean isPotion(ItemStack st) {
@@ -130,23 +130,31 @@ public final class PlayerEvents {
         }
     }
 
-    /** 赤裸：禁止穿护甲 */
+    /** 赤裸 + 禁附 + 夜视支援：服务端 tick 统一处理 */
     @SubscribeEvent
-    public static void onEquip(net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent event) {
-        if (!(event.getEntity() instanceof Player p)) return;
-        if (p.level().isClientSide()) return;
-        if (!RunManager.has(p, Effect.NAKED)) return;
-
-        var slot = event.getSlot();
-        if (!slot.isArmor()) return;
-        if (event.getTo().isEmpty()) return;
-
-        // 拦截：把刚穿上的脱下来
-        ItemStack to = event.getTo().copy();
-        event.setCanceled(true);
-        p.displayClientMessage(Component.literal("§c[赤裸] 无法穿戴护甲"), true);
-        // 退回背包
-        if (!p.getInventory().add(to)) p.drop(to, false);
+    public static void onServerTick(net.neoforged.neoforge.event.server.ServerTickEvent.Post event) {
+        for (var level : event.getServer().getAllLevels()) {
+            if (level.getGameTime() % 10 != 0) continue;
+            for (Player p : level.players()) {
+                // 赤裸：脱护甲
+                if (RunManager.has(p, Effect.NAKED)) {
+                    for (int i = 0; i < p.getInventory().armor.size(); i++) {
+                        ItemStack armor = p.getInventory().armor.get(i);
+                        if (armor.isEmpty()) continue;
+                        p.getInventory().armor.set(i, ItemStack.EMPTY);
+                        if (!p.getInventory().add(armor)) p.drop(armor, false);
+                        p.displayClientMessage(Component.literal("§c[赤裸] 无法穿戴护甲"), true);
+                    }
+                }
+                // 夜视支援
+                if (RunManager.has(p, Effect.SUP_NIGHTVISION)
+                        && !p.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
+                    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                            net.minecraft.world.effect.MobEffects.NIGHT_VISION,
+                            Integer.MAX_VALUE, 0, false, false));
+                }
+            }
+        }
     }
 
     // ======================= 死亡 =======================
