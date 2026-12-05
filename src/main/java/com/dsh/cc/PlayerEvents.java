@@ -62,6 +62,9 @@ public final class PlayerEvents {
         double mult = RunManager.multiplier(player, Effect.VULNERABLE);
         if (mult != 1.0) event.setAmount((float) (event.getAmount() * mult));
 
+        // 记录受伤时间（充血用）
+        TickEvents.markHurt(player);
+
         // 中毒：受伤后获得中毒 II 12 秒（掉到 1 点自动停）
         if (RunManager.has(player, Effect.POISON_HIT) && event.getAmount() > 0
                 && !player.level().isClientSide()) {
