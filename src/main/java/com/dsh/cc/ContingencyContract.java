@@ -34,6 +34,13 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDimensionChange);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onItemUse);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onEquip);
+        NeoForge.EVENT_BUS.addListener(SealManager::onDimension);
+        NeoForge.EVENT_BUS.addListener(SealManager::onTick);
+        NeoForge.EVENT_BUS.addListener(EndEvents::onDragonSpawn);
+        NeoForge.EVENT_BUS.addListener(EndEvents::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onBlockBreak);
+        NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onRightClickBlock);
 
         // 客户端命令：反射挂载，避免服务端加载客户端类
         if (FMLEnvironment.dist.isClient()) {
