@@ -21,6 +21,7 @@ public class MapScreen extends Screen {
 
     @Override
     protected void init() {
+        super.init();
         pageX = GuiTheme.MARGIN;
         pageY = GuiTheme.MARGIN;
         pageW = this.width - GuiTheme.MARGIN * 2;
