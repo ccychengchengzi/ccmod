@@ -2,10 +2,16 @@ package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.ContractRegistry.Effect;
+
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -15,7 +21,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 行动状态管理（阶段 1：内存态，重进存档会丢失；阶段 2 换成存档持久化）。
+ * 行动状态管理。
+ *
+ * Phase 1（内存态）：重启游戏会丢失，阶段 2 换 SavedData。
  */
 public final class RunManager {
 
@@ -23,6 +31,10 @@ public final class RunManager {
         public final Set<String> ids = new LinkedHashSet<>();
         public boolean active = false;
         public int deaths = 0;
+        /** 支援补给是否已发放（防止重复给物品） */
+        public boolean suppliesGranted = false;
+        /** 复活支援是否已用掉 */
+        public boolean reviveUsed = false;
 
         public int score() {
             int s = 0;
@@ -42,7 +54,8 @@ public final class RunManager {
         return RUNS.computeIfAbsent(p.getUUID(), k -> new Run());
     }
 
-    /** 选一条合约。返回错误信息，null 表示成功。 */
+    // ======================= 选择 / 清空 =======================
+
     public static String select(Player p, String id) {
         Run run = get(p);
         Contract c = ContractRegistry.byId(id);
@@ -70,9 +83,10 @@ public final class RunManager {
         run.ids.clear();
         run.active = false;
         run.deaths = 0;
+        run.suppliesGranted = false;
+        run.reviveUsed = false;
     }
 
-    /** 登录 / 重生 / 换维度后重新施加，因为属性修饰符可能被清掉。 */
     public static void reapply(Player p) {
         for (String id : get(p).ids) {
             Contract c = ContractRegistry.byId(id);
@@ -80,16 +94,23 @@ public final class RunManager {
         }
     }
 
+    // ======================= 属性修饰符 =======================
+
     private static UUID uuidOf(String contractId) {
         return UUID.nameUUIDFromBytes(("cc:" + contractId).getBytes(StandardCharsets.UTF_8));
     }
 
     private static void apply(Player p, Contract c) {
         switch (c.effect()) {
-            case FLESH    -> addMod(p, Attributes.MAX_HEALTH,   c, c.value() - 1.0);
-            case BLUNT    -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);
-            case SLOW     -> addMod(p, Attributes.MOVEMENT_SPEED, c, c.value() - 1.0);
-            default -> { /* 其他效果在事件里读取，不挂属性 */ }
+            case FLESH -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
+            case BLUNT -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);
+            case SLOW -> addMod(p, Attributes.MOVEMENT_SPEED, c, c.value() - 1.0);
+            // 以下效果由事件或 tick 处理，这里只处理需要补血/补物品的
+            case SUP_FOOD -> grantFood(p, c);
+            case SUP_GEAR -> grantGear(p);
+            case SUP_TORCH -> grantTorch(p, c);
+            case SUP_NIGHTVISION -> grantNightVision(p);
+            default -> { }
         }
         if (c.effect() == Effect.FLESH) {
             float max = p.getMaxHealth();
@@ -101,15 +122,15 @@ public final class RunManager {
         switch (c.effect()) {
             case FLESH -> removeMod(p, Attributes.MAX_HEALTH, c);
             case BLUNT -> removeMod(p, Attributes.ATTACK_DAMAGE, c);
-            case SLOW  -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
-            default -> {}
+            case SLOW -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
+            case SUP_NIGHTVISION -> p.removeEffect(MobEffects.NIGHT_VISION);
+            default -> { }
         }
         float max = p.getMaxHealth();
         if (p.getHealth() > max) p.setHealth(max);
     }
 
-    private static void addMod(Player p, net.minecraft.world.entity.ai.attributes.Attribute attr,
-                               Contract c, double amount) {
+    private static void addMod(Player p, net.minecraft.core.Holder<Attribute> attr, Contract c, double amount) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst == null) return;
         AttributeModifier mod = new AttributeModifier(uuidOf(c.id()), "cc:" + c.id(), amount,
@@ -117,13 +138,52 @@ public final class RunManager {
         if (!inst.hasModifier(mod)) inst.addPermanentModifier(mod);
     }
 
-    private static void removeMod(Player p, net.minecraft.world.entity.ai.attributes.Attribute attr,
-                                  Contract c) {
+    private static void removeMod(Player p, net.minecraft.core.Holder<Attribute> attr, Contract c) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst != null) inst.removeModifier(uuidOf(c.id()));
     }
 
-    /** 把所有同类效果乘起来，比如多档 fatigue 只会生效一个（互斥保证）。 */
+    // ======================= 支援补给 =======================
+
+    private static void grantFood(Player p, Contract c) {
+        if (!p.level().isClientSide()) {
+            for (int i = 0; i < (int) c.value(); i++) {
+                ItemStack st = new ItemStack(Items.BREAD, 1);
+                if (!p.getInventory().add(st)) p.drop(st, false);
+            }
+        }
+    }
+
+    private static void grantGear(Player p) {
+        if (p.level().isClientSide()) return;
+        for (ItemStack st : new ItemStack[]{
+                new ItemStack(Items.IRON_PICKAXE),
+                new ItemStack(Items.IRON_SWORD),
+                new ItemStack(Items.IRON_CHESTPLATE)
+        }) {
+            if (!p.getInventory().add(st)) p.drop(st, false);
+        }
+    }
+
+    private static void grantTorch(Player p, Contract c) {
+        if (p.level().isClientSide()) return;
+        int n = (int) c.value();
+        while (n > 0) {
+            int batch = Math.min(64, n);
+            ItemStack st = new ItemStack(Items.TORCH, batch);
+            if (!p.getInventory().add(st)) p.drop(st, false);
+            n -= batch;
+        }
+    }
+
+    private static void grantNightVision(Player p) {
+        if (!p.level().isClientSide()) {
+            p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false));
+        }
+    }
+
+    // ======================= 查询 =======================
+
     public static double multiplier(Player p, Effect effect) {
         double m = 1.0;
         for (String id : get(p).ids) {
@@ -139,5 +199,13 @@ public final class RunManager {
             if (c != null && c.effect() == effect) return true;
         }
         return false;
+    }
+
+    public static Contract firstOf(Player p, Effect effect) {
+        for (String id : get(p).ids) {
+            Contract c = ContractRegistry.byId(id);
+            if (c != null && c.effect() == effect) return c;
+        }
+        return null;
     }
 }
