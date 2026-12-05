@@ -25,6 +25,7 @@ public final class ContractRegistry {
         NAKED, BAN_CONSUME, RAW_ONLY, POISON_HIT,
         DURABILITY,
         ADAPT,
+        SUPPRESS,
         // --- B 敌人 ---
         ENEMY_HP, ENEMY_ARMOR, ENEMY_ATK, ENEMY_SPD, SWARM, ELITE,
         HUNTER, HIGH_PRESSURE, REGEN, ANGER, BREAK_BLOCK,
@@ -83,6 +84,10 @@ public final class ContractRegistry {
         add("adapt1", "适应 I",      1, Effect.ADAPT, 0.10, "adapt");
         add("adapt2", "适应 II",     2, Effect.ADAPT, 0.25, "adapt");
         add("adapt3", "适应 III",    3, Effect.ADAPT, 0.50, "adapt");
+
+        add("sup1", "压制 I",        1, Effect.SUPPRESS, 0.20, "suppress");
+        add("sup2", "压制 II",       2, Effect.SUPPRESS, 0.30, "suppress");
+        add("sup3", "压制 III",      3, Effect.SUPPRESS, 0.40, "suppress");
 
         // ================= B 敌人强化 =================
         add("ehp",    "精锐",        1, Effect.ENEMY_HP, 1.50, null);
