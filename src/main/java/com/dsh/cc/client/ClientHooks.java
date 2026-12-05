@@ -2,60 +2,49 @@ package com.dsh.cc.client;
 
 import net.minecraft.client.Minecraft;
 
-import java.lang.reflect.Field;
-
 /**
  * 客户端入口。
+ * 所有异常都吞掉，保证不因为辅助功能失败而影响界面打开。
  */
 public final class ClientHooks {
 
     private ClientHooks() {}
 
-    /**
-     * 打开合约选择界面。
-     */
     public static void openContractScreen() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof ContractScreen) return;
-
-        // 1. 先释放鼠标 —— 关键！否则光标被锁在屏幕中心
-        releaseMouse(mc);
-
-        // 2. 创建并补上 minecraft 字段（防 NPE）
-        ContractScreen screen = new ContractScreen();
         try {
-            Field f = net.minecraft.client.gui.screens.Screen.class.getDeclaredField("minecraft");
-            f.setAccessible(true);
-            f.set(screen, mc);
-        } catch (Throwable ignored) {
-        }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null) return;
+            if (mc.screen instanceof ContractScreen) return;
 
-        // 3. 打开
-        mc.setScreen(screen);
+            // 释放鼠标（失败也没关系）
+            try {
+                MouseGrabHelper.ensureGuiCursor(mc);
+            } catch (Throwable ignored) {
+            }
 
-        // 4. 再释放一次（setScreen 后鼠标状态可能被重置）
-        releaseMouse(mc);
-    }
+            ContractScreen screen = new ContractScreen();
 
-    /** 通过反射调用 MouseHandler.releaseMouse()，兼容不同访问级别 */
-    private static void releaseMouse(Minecraft mc) {
-        try {
-            Class<?> cls = mc.mouseHandler.getClass();
-            while (cls != null) {
-                try {
-                    var m = cls.getDeclaredMethod("releaseMouse");
-                    m.setAccessible(true);
-                    m.invoke(mc.mouseHandler);
-                    return;
-                } catch (NoSuchMethodException e) {
+            // 兜底赋值 minecraft 字段
+            try {
+                Class<?> cls = screen.getClass();
+                while (cls != null && cls != Object.class) {
+                    for (var f : cls.getDeclaredFields()) {
+                        if (f.getType() == Minecraft.class) {
+                            f.setAccessible(true);
+                            f.set(screen, mc);
+                        }
+                    }
                     cls = cls.getSuperclass();
                 }
+            } catch (Throwable ignored) {
             }
+
+            mc.setScreen(screen);
         } catch (Throwable ignored) {
+            // 绝不向外抛
         }
     }
 
-    /** 当前是否运行在客户端 */
     public static boolean isClient() {
         return Minecraft.getInstance() != null;
     }
