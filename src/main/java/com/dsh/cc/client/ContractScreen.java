@@ -501,27 +501,26 @@ public class ContractScreen extends Screen {
 
     /**
      * 给服务端发命令。
-     * 1.20.4 里 Connection 的方法名不稳定，这里用反射逐个尝试。
+     * 1.20.4 里 Connection 的方法名不稳定，这里用反射逐个尝试，最后退回到 ChatScreen。
      */
     static void sendCommand(Minecraft mc, String cmd) {
         if (mc.player == null) return;
         Object conn = mc.player.connection;
-        if (conn == null) return;
-
-        // 依次尝试这些方法名
-        String[] names = {"sendCommand", "sendUnsignedCommand", "sendChat"};
-        for (String name : names) {
-            try {
-                var m = conn.getClass().getDeclaredMethod(name, String.class);
-                m.setAccessible(true);
-                m.invoke(conn, cmd);
-                return;
-            } catch (Throwable ignored) {
+        if (conn != null) {
+            String[] names = {"sendCommand", "sendUnsignedCommand", "sendChat"};
+            for (String name : names) {
+                try {
+                    var m = conn.getClass().getDeclaredMethod(name, String.class);
+                    m.setAccessible(true);
+                    m.invoke(conn, cmd);
+                    return;
+                } catch (Throwable ignored) {
+                }
             }
         }
-        // 最后兜底：当做聊天发出去（带前导斜杠）
+        // 兜底：打开聊天框并预填命令，让玩家回车
         try {
-            mc.player.chat("/" + cmd);
+            mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen("/" + cmd));
         } catch (Throwable ignored) {
         }
     }
