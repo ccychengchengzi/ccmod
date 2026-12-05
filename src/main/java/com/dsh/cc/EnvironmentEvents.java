@@ -30,23 +30,67 @@ public final class EnvironmentEvents {
                     Integer.MAX_VALUE, 0, false, false));
         }
 
-        // 迷雾提示（每 5 秒）
-        if (RunManager.has(p, Effect.FOG) && p.level().getGameTime() % 100 == 0) {
-            ContractRegistry.Contract c = RunManager.firstOf(p, Effect.FOG);
-            int dist = c != null ? (int) c.value() : 8;
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "§8[迷雾] 视野受限 " + dist + " 格"), true);
+        // 迷雾：给"盲视"效果模拟视野压缩（周期性续期，避免闪烁）
+        if (RunManager.has(p, Effect.FOG)) {
+            var blind = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+            // 盲视会让画面全黑，不适合；改用"黑暗"效果（降低亮度）
+            var dark = p.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+            if (dark == null || dark.getDuration() < 200) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.DARKNESS, 400, 0, false, false));
+            }
+            if (p.level().getGameTime() % 100 == 0) {
+                ContractRegistry.Contract c = RunManager.firstOf(p, Effect.FOG);
+                int dist = c != null ? (int) c.value() : 8;
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "§8[迷雾] 视野受限 " + dist + " 格"), true);
+            }
         }
 
-        // 赤裸：每 10 tick 检查一次
+        // 空腹：额外消耗饥饿值（每 2 秒扣 1 点）
+        if (RunManager.has(p, Effect.HUNGER) && p.level().getGameTime() % 40 == 0) {
+            var food = p.getFoodData();
+            if (food.getFoodLevel() > 0) {
+                food.setFoodLevel(food.getFoodLevel() - 1);
+            }
+            if (food.getSaturationLevel() > 0.5f) {
+                food.setSaturation(food.getSaturationLevel() - 0.5f);
+            }
+        }
+
+        // 愤怒：把附近中立生物持续转为敌对
+        if (RunManager.has(p, Effect.ANGER) && p.level().getGameTime() % 20 == 0) {
+            for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                    p.getBoundingBox().inflate(48))) {
+                if (e instanceof net.minecraft.world.entity.monster.Enemy) continue;
+                if (e instanceof net.minecraft.world.entity.animal.Animal) continue;
+                try {
+                    if (e instanceof net.minecraft.world.entity.NeutralMob nm) {
+                        nm.setPersistentAngerTarget(p.getUUID());
+                        nm.startPersistentAngerTimer();
+                    }
+                    e.setTarget(p);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        // 黑暗：持续 DARKNESS
+        if (RunManager.has(p, Effect.DARK)) {
+            var dk = p.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
+            if (dk == null || dk.getDuration() < 200) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.DARKNESS, 400, 1, false, false));
+            }
+        }
+
+        // 赤裸：穿上就销毁（不再退回背包，避免刷物品）
         if (RunManager.has(p, Effect.NAKED) && p.level().getGameTime() % 10 == 0) {
             for (int i = 0; i < p.getInventory().armor.size(); i++) {
                 var armor = p.getInventory().armor.get(i);
                 if (armor.isEmpty()) continue;
                 p.getInventory().armor.set(i, net.minecraft.world.item.ItemStack.EMPTY);
-                if (!p.getInventory().add(armor)) p.drop(armor, false);
                 p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "§c[赤裸] 无法穿戴护甲"), true);
+                        "§c[赤裸] 盔甲被摧毁（" + armor.getHoverName().getString() + "）"), true);
             }
         }
     }
