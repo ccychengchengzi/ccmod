@@ -186,38 +186,44 @@ public class ContractScreen extends Screen {
         g.fill(leftX, leftY, leftX + leftW, leftY + leftH, 0xFF231B16);
         outline(g, leftX, leftY, leftW, leftH, GuiTheme.C_PANEL_EDGE);
 
-        int cy = leftY + 8;
-        g.drawString(font, "行动地点", leftX + 34, cy, GuiTheme.C_TEXT_MUTED, false);
-        cy += 14;
+        int cx = leftX + leftW / 2;
+        int cy = leftY + 4;
 
+        // 标题
+        String t = "行动地点";
+        g.drawString(font, t, cx - font.width(t) / 2, cy, GuiTheme.C_TEXT_MUTED, false);
+        cy += 12;
+
+        // 风险分徽章
         int tier = GuiTheme.scoreTier(run.score());
-        g.blit(GuiTheme.tierDiamond(tier), leftX + 48, cy, 0, 0, 16, 16, 16, 16);
+        g.blit(GuiTheme.tierDiamond(tier), cx - 8, cy, 0, 0, 16, 16, 16, 16);
         String sc = String.valueOf(run.score());
-        g.drawString(font, sc, leftX + 50 + (16 - font.width(sc)) / 2, cy + 4, 0xFF04121C, false);
+        g.drawString(font, sc, cx - font.width(sc) / 2, cy + 4, 0xFF04121C, false);
         cy += 20;
-        g.drawString(font, "历史最高", leftX + 40, cy, GuiTheme.C_TEXT_DIM, false);
-        cy += 18;
 
-        int btnX = leftX + 8;
-        int btnW = leftW - 16;
-        boolean hEnemy = inRect(mx, my, btnX, cy, btnW, 18);
-        g.fill(btnX, cy, btnX + btnW, cy + 18, hEnemy ? 0xFF3A2C24 : 0xFF2A2119);
-        outline(g, btnX, cy, btnW, 18, GuiTheme.C_PANEL_EDGE);
-        g.drawString(font, "◈ 敌方情报", btnX + 6, cy + 5, hEnemy ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
-        cy += 22;
+        // 按钮（14px 高，间距 2）
+        int btnX = leftX + 6;
+        int btnW = leftW - 12;
+        int btnH = 14;
 
-        boolean hMap = inRect(mx, my, btnX, cy, btnW, 18);
-        g.fill(btnX, cy, btnX + btnW, cy + 18, hMap ? 0xFF3A2C24 : 0xFF2A2119);
-        outline(g, btnX, cy, btnW, 18, GuiTheme.C_PANEL_EDGE);
-        g.drawString(font, "▣ 地图预览", btnX + 6, cy + 5, hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+        boolean hEnemy = inRect(mx, my, btnX, cy, btnW, btnH);
+        g.fill(btnX, cy, btnX + btnW, cy + btnH, hEnemy ? 0xFF3A2C24 : 0xFF2A2119);
+        outline(g, btnX, cy, btnW, btnH, GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "敌方情报", btnX + 4, cy + 3, hEnemy ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+        cy += btnH + 2;
 
-        int cby = leftY + leftH - 26;
-        boolean hClear = inRect(mx, my, btnX, cby, btnW, 18);
-        g.fill(btnX, cby, btnX + btnW, cby + 18, hClear ? 0xFF4A1F18 : 0xFF2A2119);
-        outline(g, btnX, cby, btnW, 18, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
-        g.drawString(font, "清空合约", btnX + 26, cby + 5, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
+        boolean hMap = inRect(mx, my, btnX, cy, btnW, btnH);
+        g.fill(btnX, cy, btnX + btnW, cy + btnH, hMap ? 0xFF3A2C24 : 0xFF2A2119);
+        outline(g, btnX, cy, btnW, btnH, GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "地图预览", btnX + 4, cy + 3, hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+
+        // 底部清空
+        int cby = leftY + leftH - btnH - 4;
+        boolean hClear = inRect(mx, my, btnX, cby, btnW, btnH);
+        g.fill(btnX, cby, btnX + btnW, cby + btnH, hClear ? 0xFF4A1F18 : 0xFF2A2119);
+        outline(g, btnX, cby, btnW, btnH, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
+        g.drawString(font, "清空", btnX + btnW / 2 - 8, cby + 3, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
     }
-
     private void renderRows(GuiGraphics g, int mx, int my,
                             net.minecraft.client.gui.Font font, RunManager.Run run) {
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
@@ -225,7 +231,7 @@ public class ContractScreen extends Screen {
 
         for (int ri = 0; ri < rows.size(); ri++) {
             Row row = rows.get(ri);
-            int y = cardAreaY + ri * (GuiTheme.CARD_H + 6);
+            int y = cardAreaY + ri * (GuiTheme.CARD_H + GuiTheme.GAP);
 
             // 行标签
             g.blit(GuiTheme.tierDiamond(ri), cardAreaX, y + 16, 0, 0, 16, 16, 16, 16);
@@ -299,8 +305,8 @@ public class ContractScreen extends Screen {
         if (hover) pose.popPose();
 
         String name = c.name();
-        if (font.width(name) > GuiTheme.CARD_W - 6) {
-            name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 8) + "..";
+        if (font.width(name) > GuiTheme.CARD_W - 4) {
+            name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 6);
         }
         int color = selected ? 0xFFFFD39A
                 : locked ? GuiTheme.C_TEXT_DIM
@@ -316,36 +322,34 @@ public class ContractScreen extends Screen {
         g.fill(bx, bottomY, bx + bw, bottomY + GuiTheme.BOTTOM_H, 0xFF1A1310);
         outline(g, bx, bottomY, bw, GuiTheme.BOTTOM_H, GuiTheme.C_PANEL_EDGE);
 
-        g.drawString(font, "已选", bx + 6, bottomY + 6, GuiTheme.C_TEXT_MUTED, false);
-        int hx = bx + 28;
+        // 已选图标（12px 高小格）
+        int hx = bx + 4;
         int shown = 0;
         for (String id : run.ids) {
-            if (shown >= 10) { g.drawString(font, "...", hx, bottomY + 7, GuiTheme.C_TEXT_DIM, false); break; }
-            g.blit(GuiTheme.HEX_SMALL, hx, bottomY + 3, 0, 0, 20, 22, 20, 22);
-            Contract c = ContractRegistry.byId(id);
-            if (c != null) {
-                g.drawString(font, String.valueOf(c.score()), hx + 7, bottomY + 9, 0xFFBFE7FF, false);
-            }
-            hx += 22;
+            if (shown >= 8) break;
+            g.blit(GuiTheme.HEX_SMALL, hx, bottomY + 7, 0, 0, 16, 18, 16, 18);
+            hx += 18;
             shown++;
         }
         if (run.ids.isEmpty()) {
-            g.drawString(font, "尚未选择", hx, bottomY + 7, GuiTheme.C_TEXT_DIM, false);
+            g.drawString(font, "尚未选择", hx, bottomY + 10, GuiTheme.C_TEXT_DIM, false);
         }
 
+        // 总计
         int tier = GuiTheme.scoreTier(run.score());
-        int tx = bx + bw - 132;
-        g.drawString(font, "总计", tx, bottomY + 12, GuiTheme.C_TEXT_MUTED, false);
-        g.drawString(font, String.valueOf(run.score()), tx + 26, bottomY + 8,
-                GuiTheme.tierColor(tier), true);
+        String sc = String.valueOf(run.score());
+        int tx = bx + bw - 76;
+        g.drawString(font, sc, tx, bottomY + 8, GuiTheme.tierColor(tier), true);
 
-        int gx = bx + bw - 78;
-        boolean hGo = inRect(mx, my, gx, bottomY + 12, 72, 18);
-        g.fill(gx, bottomY + 12, gx + 72, bottomY + 30, hGo ? 0xFFE85C00 : 0xFF8A5320);
-        outline(g, gx, bottomY + 12, 72, 18, hGo ? 0xFFFF9D4D : 0xFF6B4318);
-        g.drawString(font, "开始行动", gx + 12, bottomY + 17, 0xFF1A0F04, false);
+        // 开始行动（小按钮）
+        int gx = bx + bw - 48;
+        int gh = 16;
+        int gy = bottomY + (GuiTheme.BOTTOM_H - gh) / 2;
+        boolean hGo = inRect(mx, my, gx, gy, 44, gh);
+        g.fill(gx, gy, gx + 44, gy + gh, hGo ? 0xFFE85C00 : 0xFF8A5320);
+        outline(g, gx, gy, 44, gh, hGo ? 0xFFFF9D4D : 0xFF6B4318);
+        g.drawString(font, "开始", gx + 12, gy + 4, 0xFF1A0F04, false);
     }
-
     // ======================= 交互 =======================
 
     private boolean isGroupLocked(RunManager.Run run, Contract c) {
@@ -363,21 +367,22 @@ public class ContractScreen extends Screen {
         if (mc.player == null) return false;
         var run = RunManager.get(mc.player);
 
-        // 左侧按钮
-        int btnX = leftX + 8;
-        int btnW = leftW - 16;
-        int cy = leftY + 42;
-        if (inRect(mx, my, btnX, cy, btnW, 18)) {
+        // 左侧按钮（与绘制坐标一致）
+        int btnX = leftX + 6;
+        int btnW = leftW - 12;
+        int btnH = 14;
+        int cy = leftY + 4 + 12 + 20;   // 标题 + 徽章之后
+        if (inRect(mx, my, btnX, cy, btnW, btnH)) {
             mc.setScreen(new EnemyIntelScreen(this));
             return true;
         }
-        cy += 22;
-        if (inRect(mx, my, btnX, cy, btnW, 18)) {
+        cy += btnH + 2;
+        if (inRect(mx, my, btnX, cy, btnW, btnH)) {
             mc.setScreen(new MapScreen(this));
             return true;
         }
-        int cby = leftY + leftH - 26;
-        if (inRect(mx, my, btnX, cby, btnW, 18)) {
+        int cby = leftY + leftH - btnH - 4;
+        if (inRect(mx, my, btnX, cby, btnW, btnH)) {
             RunManager.clear(mc.player);
             init();
             return true;
@@ -405,8 +410,8 @@ public class ContractScreen extends Screen {
         }
 
         // 开始行动
-        int gx = cardAreaX + cardAreaW - 78;
-        if (inRect(mx, my, gx, bottomY + 12, 72, 18)) {
+        int gx = cardAreaX + cardAreaW - 48;
+        if (inRect(mx, my, gx, bottomY + (GuiTheme.BOTTOM_H - 16) / 2, 44, 16)) {
             run.active = true;
             mc.player.displayClientMessage(
                     Component.literal("§6行动开始！风险分 " + run.score()), true);
@@ -416,7 +421,7 @@ public class ContractScreen extends Screen {
 
         // 开始拖动（任意行都能拖，三行一起动）
         for (int ri = 0; ri < rows.size(); ri++) {
-            int y = cardAreaY + ri * (GuiTheme.CARD_H + 6);
+            int y = cardAreaY + ri * (GuiTheme.CARD_H + GuiTheme.GAP);
             if (inRect(mx, my, cardAreaX + GuiTheme.LABEL_W, y,
                     cardAreaW - GuiTheme.LABEL_W, GuiTheme.CARD_H)) {
                 dragging = true;
@@ -450,7 +455,7 @@ public class ContractScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         for (int ri = 0; ri < rows.size(); ri++) {
-            int y = cardAreaY + ri * (GuiTheme.CARD_H + 6);
+            int y = cardAreaY + ri * (GuiTheme.CARD_H + GuiTheme.GAP);
             if (inRect(mx, my, cardAreaX, y, cardAreaW, GuiTheme.CARD_H)) {
                 scrollX = clampScroll(scrollX + (float) sy * 20f);
                 return true;
