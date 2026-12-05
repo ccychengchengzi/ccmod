@@ -159,7 +159,7 @@ public class EnemyIntelScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return true;
     }
 
     private static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
