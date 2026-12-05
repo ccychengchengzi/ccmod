@@ -44,6 +44,16 @@ public final class ContractCommand {
                     ctx.getSource().sendSuccess(() -> Component.literal("§a合约已清空"), false);
                     return 1;
                 }))
+                .then(Commands.literal("start").executes(ctx -> {
+                    Player pp;
+                    try { pp = ctx.getSource().getPlayerOrException(); }
+                    catch (Exception e) { ctx.getSource().sendFailure(Component.literal("§c需要玩家执行")); return 0; }
+                    RunManager.Run rr = RunManager.get(pp);
+                    rr.active = true;
+                    ctx.getSource().sendSuccess(
+                            () -> Component.literal("§6行动开始！风险分 " + rr.score()), false);
+                    return 1;
+                }))
                 .then(Commands.literal("abandon").executes(ctx -> {
                     RunManager.Run run = RunManager.get(ctx.getSource().getPlayerOrException());
                     run.active = false;
