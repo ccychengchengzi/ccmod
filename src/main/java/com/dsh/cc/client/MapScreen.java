@@ -21,6 +21,9 @@ public class MapScreen extends Screen {
 
     @Override
     protected void init() {
+        if (this.minecraft == null) {
+            this.minecraft = Minecraft.getInstance();
+        }
         super.init();
         pageX = GuiTheme.MARGIN;
         pageY = GuiTheme.MARGIN;
