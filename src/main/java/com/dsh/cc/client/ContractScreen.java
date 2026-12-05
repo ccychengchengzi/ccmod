@@ -105,10 +105,7 @@ public class ContractScreen extends Screen {
         }
 
         // 3) 剩余单档词条平均分到三行
-        for (Contract c : leftovers) {
-            int sc = Math.max(1, Math.min(3, c.score()));
-            rows.get(sc - 1).fallback.add(c);
-        }
+
 
         // ---- 几何 ----
         pageX = GuiTheme.MARGIN;
