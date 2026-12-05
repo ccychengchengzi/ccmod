@@ -4,22 +4,23 @@ import net.minecraft.client.Minecraft;
 
 /**
  * 客户端入口。
- * 注意：这个类只在客户端加载，不要在服务端代码里直接引用。
  */
 public final class ClientHooks {
 
     private ClientHooks() {}
 
     /**
-     * 请求打开合约选择界面。
-     * 不在这里直接 setScreen —— 交给 ClientEvents 的 tick 处理，
-     * 这样能保证在渲染线程执行，鼠标状态正常。
+     * 打开合约选择界面。
+     * 1.20.4 没有可靠的客户端 tick 事件，所以直接 setScreen，
+     * 鼠标释放交给 ContractScreen.render() 首帧处理。
      */
     public static void openContractScreen() {
-        ClientEvents.requestOpen();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof ContractScreen) return;
+        mc.setScreen(new ContractScreen());
     }
 
-    /** 当前是否运行在客户端（集成服务器也会返回 true） */
+    /** 当前是否运行在客户端 */
     public static boolean isClient() {
         return Minecraft.getInstance() != null;
     }
