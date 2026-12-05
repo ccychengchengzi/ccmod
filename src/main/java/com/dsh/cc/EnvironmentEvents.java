@@ -61,14 +61,33 @@ public final class EnvironmentEvents {
                     "§8[黑暗] 视野 16 格"), true);
         }
 
-        // 赤裸：穿上就销毁（不再退回背包，避免刷物品）
-        if (RunManager.has(p, Effect.NAKED) && p.level().getGameTime() % 10 == 0) {
-            for (int i = 0; i < p.getInventory().armor.size(); i++) {
-                var armor = p.getInventory().armor.get(i);
-                if (armor.isEmpty()) continue;
-                p.getInventory().armor.set(i, net.minecraft.world.item.ItemStack.EMPTY);
-                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "§c[赤裸] 盔甲被摧毁（" + armor.getHoverName().getString() + "）"), true);
+        // 赤裸：按档位禁止穿对应部位
+        //   I   → 头盔
+        //   II  → 头盔 + 裤子
+        //   III → 全部
+        if (p.level().getGameTime() % 10 == 0) {
+            var naked = RunManager.firstOf(p, Effect.NAKED);
+            if (naked != null) {
+                int lv = (int) naked.value();          // 1 / 2 / 3
+                var armor = p.getInventory().armor;
+
+                // armor 索引：0=脚 1=腿 2=胸 3=头
+                for (int i = 0; i < armor.size(); i++) {
+                    boolean forbid = switch (i) {
+                        case 3 -> lv >= 1;   // 头盔
+                        case 1 -> lv >= 2;   // 裤子
+                        case 2 -> lv >= 3;   // 胸甲
+                        case 0 -> lv >= 3;   // 靴子
+                        default -> false;
+                    };
+                    if (!forbid) continue;
+
+                    var st = armor.get(i);
+                    if (st.isEmpty()) continue;
+                    armor.set(i, net.minecraft.world.item.ItemStack.EMPTY);
+                    p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                            "§c[赤裸] " + st.getHoverName().getString() + " 被摧毁"), true);
+                }
             }
         }
     }
