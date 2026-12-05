@@ -30,15 +30,15 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHeal);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDeath);
         NeoForge.EVENT_BUS.addListener(MobEvents::onFinalizeSpawn);
-        NeoForge.EVENT_BUS.addListener(TickEvents::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(TickEvents::onServerTick);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDimensionChange);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onItemUse);
-        NeoForge.EVENT_BUS.addListener(PlayerEvents::onEquip);
+        NeoForge.EVENT_BUS.addListener(PlayerEvents::onServerTick);
         NeoForge.EVENT_BUS.addListener(SealManager::onDimension);
-        NeoForge.EVENT_BUS.addListener(SealManager::onTick);
-        NeoForge.EVENT_BUS.addListener(EndEvents::onDragonSpawn);
-        NeoForge.EVENT_BUS.addListener(EndEvents::onLevelTick);
-        NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(SealManager::onServerTick);
+        NeoForge.EVENT_BUS.addListener(EndEvents::onDragonTick);
+        NeoForge.EVENT_BUS.addListener(EndEvents::onServerTick);
+        NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onServerTick);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onRightClickBlock);
 
