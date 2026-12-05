@@ -1,7 +1,7 @@
 package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Effect;
-import net.minecraft.core.Holder;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -145,7 +145,7 @@ public final class MobEvents {
 
     // ======================= 工具 =======================
 
-    private static void add(LivingEntity entity, Holder<Attribute> attr, String tag, double amount) {
+    private static void add(LivingEntity entity, Attribute attr, String tag, double amount) {
         AttributeInstance inst = entity.getAttribute(attr);
         if (inst == null) return;
         UUID id = UUID.nameUUIDFromBytes(("cc:" + tag).getBytes(StandardCharsets.UTF_8));
