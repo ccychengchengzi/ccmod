@@ -108,7 +108,7 @@ public final class RunManager {
         if (p.getHealth() > max) p.setHealth(max);
     }
 
-    private static void addMod(Player p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr,
+    private static void addMod(Player p, net.minecraft.world.entity.ai.attributes.Attribute attr,
                                Contract c, double amount) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst == null) return;
@@ -117,7 +117,7 @@ public final class RunManager {
         if (!inst.hasModifier(mod)) inst.addPermanentModifier(mod);
     }
 
-    private static void removeMod(Player p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr,
+    private static void removeMod(Player p, net.minecraft.world.entity.ai.attributes.Attribute attr,
                                   Contract c) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst != null) inst.removeModifier(uuidOf(c.id()));
