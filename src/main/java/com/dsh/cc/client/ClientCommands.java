@@ -4,16 +4,13 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 
 /**
  * 客户端命令：/ccui 打开合约界面。
- * 用 @EventBusSubscriber 自动注册，避免主类手动挂载。
+ * 通过主类手动注册到 NeoForge.EVENT_BUS。
  */
-@EventBusSubscriber(modid = "ccmod", value = Dist.CLIENT)
 public final class ClientCommands {
 
     private ClientCommands() {}
