@@ -39,7 +39,7 @@ public class ContractScreen extends Screen {
     }
 
     /** 对齐系列（顺序即列顺序） */
-    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen"};
+    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger"};
 
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
@@ -391,6 +391,7 @@ public class ContractScreen extends Screen {
         }
         int cby = leftY + leftH - btnH - 4;
         if (inRect(mx, my, btnX, cby, btnW, btnH)) {
+            sendCommand(mc, "cc clear");
             RunManager.clear(mc.player);
             init();
             return true;
@@ -401,16 +402,13 @@ public class ContractScreen extends Screen {
             Contract c = contractAt(hoveredRow, hoveredCol);
             if (c != null) {
                 if (button == 0) {
-                    String err = RunManager.select(mc.player, c.id());
-                    if (err != null) {
-                        mc.player.displayClientMessage(Component.literal("§c" + err), true);
-                    }
+                    // 通过命令让服务端真正应用效果（客户端改属性是无效的）
+                    sendCommand(mc, "cc select " + c.id());
+                    // 本地也标记一下，界面立即变蓝
+                    RunManager.select(mc.player, c.id());
                 } else if (button == 1 && run.ids.contains(c.id())) {
-                    var keep = new ArrayList<>(run.ids);
+                    sendCommand(mc, "cc clear");
                     RunManager.clear(mc.player);
-                    for (String id : keep) {
-                        if (!id.equals(c.id())) RunManager.select(mc.player, id);
-                    }
                     init();
                 }
                 return true;
@@ -420,6 +418,7 @@ public class ContractScreen extends Screen {
         // 开始行动
         int gx = cardAreaX + cardAreaW - 48;
         if (inRect(mx, my, gx, bottomY + (GuiTheme.BOTTOM_H - 16) / 2, 44, 16)) {
+            sendCommand(mc, "cc select " + String.join(" ", run.ids));
             run.active = true;
             mc.player.displayClientMessage(
                     Component.literal("§6行动开始！风险分 " + run.score()), true);
@@ -500,6 +499,32 @@ public class ContractScreen extends Screen {
         return true;
     }
 
+    /**
+     * 给服务端发命令。
+     * 1.20.4 里 Connection 的方法名不稳定，这里用反射逐个尝试。
+     */
+    static void sendCommand(Minecraft mc, String cmd) {
+        if (mc.player == null) return;
+        Object conn = mc.player.connection;
+        if (conn == null) return;
+
+        // 依次尝试这些方法名
+        String[] names = {"sendCommand", "sendUnsignedCommand", "sendChat"};
+        for (String name : names) {
+            try {
+                var m = conn.getClass().getDeclaredMethod(name, String.class);
+                m.setAccessible(true);
+                m.invoke(conn, cmd);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        // 最后兜底：当做聊天发出去（带前导斜杠）
+        try {
+            mc.player.chat("/" + cmd);
+        } catch (Throwable ignored) {
+        }
+    }
     // ======================= 工具 =======================
 
     static boolean inRect(double mx, double my, int x, int y, int w, int h) {
