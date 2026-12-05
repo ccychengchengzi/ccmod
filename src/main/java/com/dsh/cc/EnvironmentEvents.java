@@ -30,10 +30,13 @@ public final class EnvironmentEvents {
                     Integer.MAX_VALUE, 0, false, false));
         }
 
-        // 迷雾：渲染距离由客户端 RenderDistance 处理（24 格），这里只给提示
-        if (RunManager.has(p, Effect.FOG) && p.level().getGameTime() % 200 == 0) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "§8[迷雾] 视野 24 格"), true);
+        // 迷雾：失明（视野压缩到最短）
+        if (RunManager.has(p, Effect.FOG)) {
+            var bl = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+            if (bl == null || bl.getDuration() < 60) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.BLINDNESS, 100, 0, false, false));
+            }
         }
 
         // 饥饿：按倍率额外扣饱食度（1.5x / 1.75x / 2.0x）
@@ -55,10 +58,13 @@ public final class EnvironmentEvents {
             }
         }
 
-        // 黑暗：渲染距离由客户端 RenderDistance 处理（16 格）
-        if (RunManager.has(p, Effect.DARK) && p.level().getGameTime() % 200 == 0) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "§8[黑暗] 视野 16 格"), true);
+        // 黑暗：持续失明
+        if (RunManager.has(p, Effect.DARK)) {
+            var bl = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+            if (bl == null || bl.getDuration() < 200) {
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.BLINDNESS, 300, 0, false, false));
+            }
         }
 
         // 赤裸：按档位禁止穿对应部位
