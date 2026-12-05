@@ -30,31 +30,28 @@ public final class EnvironmentEvents {
                     Integer.MAX_VALUE, 0, false, false));
         }
 
-        // 迷雾：给"盲视"效果模拟视野压缩（周期性续期，避免闪烁）
-        if (RunManager.has(p, Effect.FOG)) {
-            var blind = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
-            // 盲视会让画面全黑，不适合；改用"黑暗"效果（降低亮度）
-            var dark = p.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS);
-            if (dark == null || dark.getDuration() < 200) {
-                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.DARKNESS, 400, 0, false, false));
-            }
-            if (p.level().getGameTime() % 100 == 0) {
-                ContractRegistry.Contract c = RunManager.firstOf(p, Effect.FOG);
-                int dist = c != null ? (int) c.value() : 8;
-                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "§8[迷雾] 视野受限 " + dist + " 格"), true);
-            }
+        // 迷雾：只保留文字提示（DARKNESS 会闪烁，已移除）
+        if (RunManager.has(p, Effect.FOG) && p.level().getGameTime() % 200 == 0) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "§8[迷雾] 视野模糊"), true);
         }
 
-        // 空腹：额外消耗饥饿值（每 2 秒扣 1 点）
+        // 饥饿：按倍率额外扣饱食度（1.5x / 1.75x / 2.0x）
         if (RunManager.has(p, Effect.HUNGER) && p.level().getGameTime() % 40 == 0) {
+            double mult = RunManager.multiplier(p, Effect.HUNGER);
             var food = p.getFoodData();
-            if (food.getFoodLevel() > 0) {
-                food.setFoodLevel(food.getFoodLevel() - 1);
-            }
-            if (food.getSaturationLevel() > 0.5f) {
-                food.setSaturation(food.getSaturationLevel() - 0.5f);
+            // 自然消耗是 4 tick 1 点，这里 40 tick 基础算 10 点
+            float extra = (float) ((mult - 1.0) * 1.0);
+            if (extra > 0) {
+                if (food.getSaturationLevel() > extra) {
+                    food.setSaturation(food.getSaturationLevel() - extra);
+                } else {
+                    float rest = extra - food.getSaturationLevel();
+                    food.setSaturation(0f);
+                    if (food.getFoodLevel() > 0) {
+                        food.setFoodLevel((int) Math.max(0, food.getFoodLevel() - Math.ceil(rest)));
+                    }
+                }
             }
         }
 
