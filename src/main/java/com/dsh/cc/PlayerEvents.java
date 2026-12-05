@@ -8,7 +8,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHurtEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 public final class PlayerEvents {
 
@@ -77,10 +76,5 @@ public final class PlayerEvents {
                 }
             }
         }
-    }
-
-    @SubscribeEvent
-    public static void onTick(PlayerTickEvent.Post event) {
-        // reserved: seal / regen / eternal night handled later
     }
 }
