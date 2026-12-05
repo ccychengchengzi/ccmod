@@ -29,7 +29,7 @@ public class MapScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        this.renderBackground(g);
+        this.renderBackground(g, mouseX, mouseY, delta);
         var mc = Minecraft.getInstance();
         var font = mc.font;
 
@@ -49,8 +49,7 @@ public class MapScreen extends Screen {
         int cy = pageY + GuiTheme.TITLE_H + 12;
 
         if (mc.level != null) {
-            long seed = mc.level.getLevelData().getSeed();
-            g.drawString(font, "世界种子：" + seed, pageX + 10, cy, GuiTheme.C_TEXT, false);
+            g.drawString(font, "种子：服务端同步中（下一版本接入）", pageX + 10, cy, GuiTheme.C_TEXT, false);
             cy += 14;
         }
         if (mc.player != null) {
