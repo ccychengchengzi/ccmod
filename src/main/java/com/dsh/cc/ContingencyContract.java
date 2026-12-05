@@ -59,14 +59,6 @@ public final class ContingencyContract {
                 LOG.warn("[危机合约] client commands unavailable: {}", t.toString());
             }
 
-            // 渲染距离（迷雾/黑暗）：类里依赖 ClientTickEvent，可能不存在 → 用反射安全加载
-            try {
-                Class<?> rcls = Class.forName("com.dsh.cc.client.RenderDistance");
-                NeoForge.EVENT_BUS.register(rcls);
-                LOG.info("[危机合约] render distance hook registered");
-            } catch (Throwable t) {
-                LOG.warn("[危机合约] render distance unavailable: {}", t.toString());
-            }
         }
 
         LOG.info("[危机合约] loaded with {} contracts", ContractRegistry.all().size());
