@@ -5,14 +5,17 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+
 /**
- * 用 WorldOptions 里的参数创建世界。
+ * 用 WorldOptions 参数打开原版建世界界面（预填名字/种子）。
  *
- * 策略：
- *   1. 反射调用 CreateWorldScreen.createFromExisting(...) 拿到实例
- *   2. 反射设置 worldName / seed
- *   3. 反射调用 onCreate() 触发真正的创建
- *   4. 任何一步失败 → 退回"打开原版建世界界面"，让用户手动填一次
+ * 兜底策略：
+ *  1) 反射找 CreateWorldScreen 的静态工厂方法（返回 CreateWorldScreen 的）
+ *  2) 找到就先打开，再用反射把 EditBox 填上
+ *  3) 找不到就打开一个最基础的原版建世界界面（用户手动填）
  */
 public final class WorldLauncher {
 
@@ -21,76 +24,78 @@ public final class WorldLauncher {
     public static void create(Minecraft mc) {
         if (mc == null) return;
 
-        try {
-            if (createByReflection(mc)) return;
-        } catch (Throwable ignored) {
+        com.dsh.cc.ContingencyContract.LOG.info("[危机合约] WorldLauncher.create() 开始");
+        CreateWorldScreen screen = findOrCreate(mc);
+        com.dsh.cc.ContingencyContract.LOG.info("[危机合约] findOrCreate 结果: {}", screen);
+        if (screen != null) {
+            fillInputs(screen);
+            // 放行，避免 CreateWorldHook 又把它换回合约界面
+            CreateWorldHook.allowCreateWorldScreen = true;
+            mc.setScreen(screen);
+            return;
         }
 
-        // 兜底：打开原版界面
-        fallback(mc);
-    }
-
-    private static boolean createByReflection(Minecraft mc) {
-        // 先打开一个原版 CreateWorldScreen（这样内部状态都是合法的）
-        CreateWorldScreen screen = null;
-        try {
-            // 1.20.4 有 public static CreateWorldScreen create(Minecraft, CreateWorldScreen) throws IOException
-            // 也可能叫 createFresh —— 逐个尝试
-            for (var m : CreateWorldScreen.class.getDeclaredMethods()) {
-                if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                if (!m.getReturnType().equals(CreateWorldScreen.class)) continue;
-                Class<?>[] pts = m.getParameterTypes();
-                Object[] args = new Object[pts.length];
-                boolean ok = true;
-                for (int i = 0; i < pts.length; i++) {
-                    if (pts[i] == Minecraft.class) args[i] = mc;
-                    else if (pts[i] == CreateWorldScreen.class) args[i] = null;
-                    else { ok = false; break; }
-                }
-                if (!ok) continue;
-                try {
-                    m.setAccessible(true);
-                    screen = (CreateWorldScreen) m.invoke(null, args);
-                    break;
-                } catch (Throwable ignored) {
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-
-        if (screen == null) return false;
-
-        // 预填参数
-        applyOptions(screen);
-
-        // 打开界面（用户只需点"创建"）
-        mc.setScreen(screen);
-        return true;
-    }
-
-    /** 用反射预填名字/种子 */
-    private static void applyOptions(CreateWorldScreen screen) {
-        try {
-            for (var f : CreateWorldScreen.class.getDeclaredFields()) {
-                String n = f.getName().toLowerCase();
-                if (f.getType() == net.minecraft.client.gui.components.EditBox.class) {
-                    f.setAccessible(true);
-                    var box = (net.minecraft.client.gui.components.EditBox) f.get(screen);
-                    if (box == null) continue;
-                    if (n.contains("name")) {
-                        box.setValue(com.dsh.cc.WorldOptions.worldName);
-                    } else if (n.contains("seed")) {
-                        box.setValue(com.dsh.cc.WorldOptions.seed);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static void fallback(Minecraft mc) {
+        // 最后兜底：回主菜单
         try {
             mc.setScreen(new TitleScreen());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 尝试找静态工厂方法 */
+    private static CreateWorldScreen findOrCreate(Minecraft mc) {
+        Class<CreateWorldScreen> cls = CreateWorldScreen.class;
+
+        for (Method m : cls.getDeclaredMethods()) {
+            if (!Modifier.isStatic(m.getModifiers())) continue;
+            if (!cls.isAssignableFrom(m.getReturnType())) continue;
+
+            Class<?>[] pts = m.getParameterTypes();
+            Object[] args = new Object[pts.length];
+            boolean ok = true;
+            for (int i = 0; i < pts.length; i++) {
+                if (pts[i] == Minecraft.class) {
+                    args[i] = mc;
+                } else if (pts[i] == Screen.class || pts[i] == CreateWorldScreen.class) {
+                    args[i] = null;
+                } else {
+                    ok = false;
+                    break;
+                }
+            }
+            if (!ok) continue;
+
+            try {
+                m.setAccessible(true);
+                Object r = m.invoke(null, args);
+                com.dsh.cc.ContingencyContract.LOG.info("[危机合约] 尝试方法 {} -> {}", m.getName(), r);
+                if (r instanceof CreateWorldScreen cws) return cws;
+            } catch (Throwable t) {
+                com.dsh.cc.ContingencyContract.LOG.warn("[危机合约] 方法 {} 失败: {}", m.getName(), t.toString());
+            }
+        }
+        return null;
+    }
+
+    /** 反射把世界名/种子填进去 */
+    private static void fillInputs(CreateWorldScreen screen) {
+        try {
+            String wantName = com.dsh.cc.WorldOptions.worldName;
+            String wantSeed = com.dsh.cc.WorldOptions.seed;
+
+            for (Field f : CreateWorldScreen.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.gui.components.EditBox.class) continue;
+                f.setAccessible(true);
+                Object v = f.get(screen);
+                if (!(v instanceof net.minecraft.client.gui.components.EditBox box)) continue;
+
+                String n = f.getName().toLowerCase();
+                if (n.contains("name") && wantName != null && !wantName.isEmpty()) {
+                    box.setValue(wantName);
+                } else if (n.contains("seed") && wantSeed != null) {
+                    box.setValue(wantSeed);
+                }
+            }
         } catch (Throwable ignored) {
         }
     }
