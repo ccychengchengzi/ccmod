@@ -425,7 +425,6 @@ public class ContractScreen extends Screen {
                 if (button == 0) {
                     // 通过命令让服务端真正应用效果（客户端改属性是无效的）
                     sendCommand(mc, "cc select " + c.id());
-                    // 本地也标记一下，界面立即变蓝
                     RunManager.select(mc.player, c.id());
                 } else if (button == 1 && run.ids.contains(c.id())) {
                     sendCommand(mc, "cc clear");
@@ -439,7 +438,7 @@ public class ContractScreen extends Screen {
         // 开始行动
         int gx = cardAreaX + cardAreaW - 48;
         if (inRect(mx, my, gx, bottomY + (GuiTheme.BOTTOM_H - 16) / 2, 44, 16)) {
-            sendCommand(mc, "cc select " + String.join(" ", run.ids));
+            sendCommand(mc, "cc start");
             run.active = true;
             mc.player.displayClientMessage(
                     Component.literal("§6行动开始！风险分 " + run.score()), true);
