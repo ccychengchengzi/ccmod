@@ -405,7 +405,7 @@ public class ContractScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return true;
     }
 
     // ======================= 工具 =======================
