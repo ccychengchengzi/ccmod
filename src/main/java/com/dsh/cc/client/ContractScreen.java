@@ -427,6 +427,20 @@ public class ContractScreen extends Screen {
     }
 
     @Override
+    protected void rebuildWidgets() {
+        // 不需要原版控件，跳过
+    }
+
+    @Override
+    public boolean shouldRunNarration() {
+        return false;
+    }
+    /** 旁白系统会访问私有的 minecraft 字段，这里直接禁用，避免 NPE */
+    @Override
+    public void handleDelayedNarration() {
+        // no-op
+    }
+    @Override
     public boolean isPauseScreen() {
         return true;
     }
