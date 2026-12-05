@@ -7,64 +7,66 @@ import java.lang.reflect.Method;
 
 /**
  * 鼠标抓取控制。
- * MC 有两种光标：
- *   - 游戏模式：GLFW_CURSOR_DISABLED，光标被锁在中心（准星）
+ * MC 两种光标：
+ *   - 游戏模式：GLFW_CURSOR_DISABLED，光标锁在中心
  *   - GUI 模式：GLFW_CURSOR_NORMAL，显示系统桌面光标
- *
- * 我们的界面要的是后者，所以每帧确保 MouseHandler 处于未抓取状态。
  */
 public final class MouseGrabHelper {
 
     private MouseGrabHelper() {}
 
-    /** 确保当前是 GUI 模式（显示系统光标） */
+    /** 确保当前是 GUI 模式（显示系统光标）。任何异常都吞掉。 */
     public static void ensureGuiCursor(Minecraft mc) {
-        if (mc == null || mc.mouseHandler == null) return;
+        if (mc == null) return;
         try {
-            invokeNoArgOrFalse(mc.mouseHandler, "releaseMouse");
-            invokeSetGrabbed(mc.mouseHandler, false);
+            Object mh = mc.mouseHandler;
+            if (mh == null) return;
+            // 1. 先试 setMouseGrabbed(false) / setGrabbed(false)
+            invokeBoolean(mh, false);
+            // 2. 再试无参 releaseMouse()
+            invokeNoArg(mh, "releaseMouse");
         } catch (Throwable ignored) {
         }
     }
 
-    /** 找 setMouseGrabbed(boolean) / setGrabbed(boolean) 并调用 */
-    private static boolean invokeSetGrabbed(MouseHandler mh, boolean value) {
-        Class<?> cls = mh.getClass();
+    private static void invokeBoolean(Object target, boolean value) {
+        Class<?> cls = target.getClass();
         while (cls != null && cls != Object.class) {
-            for (Method m : cls.getDeclaredMethods()) {
-                if (m.getParameterCount() != 1) continue;
-                if (m.getParameterTypes()[0] != boolean.class) continue;
-                String n = m.getName().toLowerCase();
-                if (n.contains("grabbed") || n.equals("setmousegrabbed")) {
-                    try {
-                        m.setAccessible(true);
-                        m.invoke(mh, value);
-                        return true;
-                    } catch (Throwable ignored) {
+            try {
+                for (Method m : cls.getDeclaredMethods()) {
+                    if (m.getParameterCount() != 1) continue;
+                    if (m.getParameterTypes()[0] != boolean.class) continue;
+                    String n = m.getName();
+                    if (n.equalsIgnoreCase("setMouseGrabbed") || n.equalsIgnoreCase("setGrabbed")) {
+                        try {
+                            m.setAccessible(true);
+                            m.invoke(target, value);
+                        } catch (Throwable ignored) {
+                        }
                     }
                 }
+            } catch (Throwable ignored) {
             }
             cls = cls.getSuperclass();
         }
-        return false;
     }
 
-    /** 调用无参方法（如 releaseMouse） */
-    private static boolean invokeNoArgOrFalse(MouseHandler mh, String name) {
-        Class<?> cls = mh.getClass();
+    private static void invokeNoArg(Object target, String name) {
+        Class<?> cls = target.getClass();
         while (cls != null && cls != Object.class) {
-            for (Method m : cls.getDeclaredMethods()) {
-                if (m.getName().equals(name) && m.getParameterCount() == 0) {
-                    try {
-                        m.setAccessible(true);
-                        m.invoke(mh);
-                        return true;
-                    } catch (Throwable ignored) {
+            try {
+                for (Method m : cls.getDeclaredMethods()) {
+                    if (m.getName().equals(name) && m.getParameterCount() == 0) {
+                        try {
+                            m.setAccessible(true);
+                            m.invoke(target);
+                        } catch (Throwable ignored) {
+                        }
                     }
                 }
+            } catch (Throwable ignored) {
             }
             cls = cls.getSuperclass();
         }
-        return false;
     }
 }
