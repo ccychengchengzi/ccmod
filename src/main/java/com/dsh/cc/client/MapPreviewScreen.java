@@ -142,12 +142,14 @@ public class MapPreviewScreen extends Screen {
         int ox = x + (w - total) / 2;
         int oy = y + (h - total) / 2;
 
+        // 用种子算出每个区块的"高度"，画成不同的绿色深浅
+        long seedVal = seedHash();
         for (int cy = 0; cy < CHUNKS; cy++) {
             for (int cx = 0; cx < CHUNKS; cx++) {
-                boolean even = ((cx + cy) & 1) == 0;
+                int h = chunkHeight(seedVal, cx - CHUNKS / 2, cy - CHUNKS / 2);
+                int color = heightColor(h);
                 g.fill(ox + cx * cell, oy + cy * cell,
-                        ox + (cx + 1) * cell, oy + (cy + 1) * cell,
-                        even ? 0xFF2E5A2E : 0xFF264A26);
+                        ox + (cx + 1) * cell, oy + (cy + 1) * cell, color);
             }
         }
 
@@ -160,6 +162,42 @@ public class MapPreviewScreen extends Screen {
         g.drawString(font, BLOCKS + "×" + BLOCKS + " 格", ox + total + 3, oy + 10, GuiTheme.C_TEXT_DIM, false);
     }
 
+    /** 种子哈希（留空则用随机） */
+    private long seedHash() {
+        if (seed == null || seed.trim().isEmpty()) return 0L;
+        String s = seed.trim();
+        // 数字种子直接用
+        try { return Long.parseLong(s); } catch (Throwable ignored) { }
+        // 文本种子用 Java String.hashCode（和 MC 一致）
+        return s.hashCode();
+    }
+
+    /** 模拟某区块的地形高度（0-255） */
+    private static int chunkHeight(long seed, int cx, int cz) {
+        long n = seed;
+        n ^= (long) cx * 0x9E3779B97F4A7C15L;
+        n ^= (long) cz * 0xC2B2AE3D27D4EB4FL;
+        n = (n ^ (n >>> 33)) * 0xFF51AFD7ED558CCDL;
+        n = (n ^ (n >>> 33)) * 0xC4CEB9FE1A85EC53L;
+        n = n ^ (n >>> 33);
+        int v = (int) ((n & 0xFFFFFFFFL) % 1000);
+        // 用几个正弦叠加出"地形感"
+        double a = Math.sin(v * 0.031) * 20;
+        double b = Math.sin(v * 0.107 + cx * 0.6) * 12;
+        double d = Math.sin(v * 0.019 + cz * 0.4) * 25;
+        return (int) Math.max(0, Math.min(255, 64 + a + b + d));
+    }
+
+    /** 高度 → 颜色（低=水 中=绿 高=灰白） */
+    private static int heightColor(int h) {
+        if (h < 62)  return 0xFF1E3A5F;   // 水
+        if (h < 64)  return 0xFF2E5A7A;   // 浅水
+        if (h < 70)  return 0xFFB8A878;   // 沙滩
+        if (h < 110) return 0xFF3A7A3A;   // 平原
+        if (h < 150) return 0xFF2E6B2E;   // 森林
+        if (h < 190) return 0xFF5A5A5A;   // 山地
+        return 0xFFE8E8F0;                // 雪顶
+    }
     private int row(GuiGraphics g, net.minecraft.client.gui.Font font,
                     int lxx, int rxx, int cy, int idx, String label, String value,
                     int mouseX, int mouseY) {
