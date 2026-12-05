@@ -53,6 +53,33 @@ public final class GuiTheme {
     public static final int MARGIN   = 5;
 
     /** 分数对应的颜色档位：0=白,1=金,2=橙,3=红 */
+    /**
+     * 建议人数（含自己）。
+     *   0-10 → 1 人
+     *   11-20 → 2 人
+     *   21-30 → 3 人
+     *   31-45 → 4 人
+     *   46-60 → 5 人
+     *   61+  → 6 人
+     */
+    public static int suggestedPlayers(int score) {
+        if (score <= 10) return 1;
+        if (score <= 20) return 2;
+        if (score <= 30) return 3;
+        if (score <= 45) return 4;
+        if (score <= 60) return 5;
+        return 6;
+    }
+
+    /** 难度描述 */
+    public static String difficultyLabel(int score) {
+        if (score <= 10) return "轻松";
+        if (score <= 20) return "正常";
+        if (score <= 30) return "困难";
+        if (score <= 45) return "极难";
+        if (score <= 60) return "专家";
+        return "地狱";
+    }
     public static int scoreTier(int score) {
         if (score >= 35) return 3;
         if (score >= 25) return 2;
