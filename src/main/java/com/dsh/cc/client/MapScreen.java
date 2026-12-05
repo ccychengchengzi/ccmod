@@ -32,7 +32,7 @@ public class MapScreen extends Screen {
         var mc = Minecraft.getInstance();
         var font = mc.font;
 
-        g.fill(0, 0, this.width, this.height, GuiTheme.C_BG_DIM);
+        g.fill(0, 0, this.width, this.height, 0x99000000);
         g.fill(pageX, pageY, pageX + pageW, pageY + pageH, GuiTheme.C_PANEL);
         ContractScreen.outline(g, pageX, pageY, pageW, pageH, GuiTheme.C_PANEL_EDGE);
 
