@@ -29,7 +29,6 @@ public class MapScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        this.renderBackground(g, mouseX, mouseY, delta);
         var mc = Minecraft.getInstance();
         var font = mc.font;
 
