@@ -59,7 +59,7 @@ public class EnemyIntelScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         var mc = Minecraft.getInstance();
-        if (mc.player == null) return;
+        if (mc.player == null) return;   // 主菜单里没有 player
         var run = RunManager.get(mc.player);
         var font = mc.font;
 
