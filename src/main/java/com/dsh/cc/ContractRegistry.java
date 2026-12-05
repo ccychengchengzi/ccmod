@@ -66,7 +66,9 @@ public final class ContractRegistry {
         add("mine3",  "疲劳 III",    3, Effect.MINE, 0.40, "fatigue");
 
         add("noheal", "禁疗",        2, Effect.HEAL, 0.50, null);
-        add("hunger", "空腹",        1, Effect.HUNGER, 3.00, null);
+        add("hunger1", "饥饿 I",     1, Effect.HUNGER, 1.50, "hunger");
+        add("hunger2", "饥饿 II",    2, Effect.HUNGER, 1.75, "hunger");
+        add("hunger3", "饥饿 III",   3, Effect.HUNGER, 2.00, "hunger");
         add("naked",  "赤裸",        3, Effect.NAKED, 1.00, null);
         add("banuse", "封禁",        2, Effect.BAN_CONSUME, 1.00, null);
         add("rawonly","铁胃",        1, Effect.RAW_ONLY, 1.00, null);
