@@ -33,7 +33,24 @@ public final class PlayerEvents {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        RunManager.reapply(event.getEntity());
+        Player p = event.getEntity();
+        if (p.level().isClientSide()) return;
+
+        // 主菜单里选好的合约：进世界后自动应用
+        if (PendingContracts.has()) {
+            RunManager.clear(p);
+            for (String id : PendingContracts.get()) {
+                RunManager.select(p, id);
+            }
+            RunManager.Run run = RunManager.get(p);
+            run.active = true;
+            PendingContracts.clear();
+
+            p.sendSystemMessage(Component.literal(
+                    "§6[危机合约] 已应用 " + run.ids.size() + " 条合约，风险分 " + run.score()));
+        }
+
+        RunManager.reapply(p);
     }
 
     @SubscribeEvent
