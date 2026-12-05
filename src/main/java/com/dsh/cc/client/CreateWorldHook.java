@@ -6,24 +6,31 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 /**
- * 点「创建新世界」后，直接把界面换成「危机合约」。
+ * 点「创建新世界」后直接换成「危机合约」界面。
  *
- * 用 ScreenEvent.Init.Post：界面试图打开时我们先接管，
- * 在下一 tick 把当前界面替换掉（避免在 init 中途 setScreen 出错）。
+ * 注意：WorldLauncher 主动打开 CreateWorldScreen 时必须放行，
+ * 否则会被这个 hook 再次拦截，造成死循环。
  */
 public final class CreateWorldHook {
 
     private CreateWorldHook() {}
+
+    /** 放行标记：WorldLauncher 主动打开时设为 true */
+    public static volatile boolean allowCreateWorldScreen = false;
 
     private static boolean replacing = false;
 
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
         Screen screen = event.getScreen();
-        String cls = screen.getClass().getSimpleName();
+        if (!screen.getClass().getSimpleName().equals("CreateWorldScreen")) return;
 
-        // 只在「创建新世界」界面接管
-        if (!cls.equals("CreateWorldScreen")) return;
+        // 放行：这是我们自己打开的
+        if (allowCreateWorldScreen) {
+            allowCreateWorldScreen = false;
+            return;
+        }
+
         if (replacing) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -31,7 +38,6 @@ public final class CreateWorldHook {
 
         replacing = true;
         try {
-            // 延迟一 tick 替换，避免在 init 流程里 setScreen
             mc.execute(() -> {
                 try {
                     if (mc.screen == screen) {
