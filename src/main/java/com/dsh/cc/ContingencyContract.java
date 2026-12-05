@@ -59,6 +59,15 @@ public final class ContingencyContract {
                 LOG.warn("[危机合约] client commands unavailable: {}", t.toString());
             }
 
+            // 在「创建新世界」界面加「合约」按钮
+            try {
+                Class<?> hook = Class.forName("com.dsh.cc.client.CreateWorldHook");
+                NeoForge.EVENT_BUS.register(hook);
+                LOG.info("[危机合约] create-world hook registered");
+            } catch (Throwable t) {
+                LOG.warn("[危机合约] create-world hook unavailable: {}", t.toString());
+            }
+
         }
 
         LOG.info("[危机合约] loaded with {} contracts", ContractRegistry.all().size());
