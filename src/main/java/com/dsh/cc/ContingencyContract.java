@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * 危机合约 —— 主入口。
+ * 阶段 1：只做核心逻辑 + 命令，界面在阶段 3。
  */
 @Mod(ContingencyContract.MOD_ID)
 public final class ContingencyContract {
