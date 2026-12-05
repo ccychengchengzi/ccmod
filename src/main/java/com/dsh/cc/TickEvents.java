@@ -3,64 +3,62 @@ package com.dsh.cc;
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.ContractRegistry.Effect;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.server.ServerTickEvent;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 需要每 tick 处理的效果：
- *  - 充血：敌人脱战后每秒回血（被打就重置）
+ * 服务端每 tick 处理：
+ *  - 充血：敌人脱战后每秒回血
  *  - 爆破：敌人破坏挡路方块
  *  - 永夜：锁定时间
+ *
+ * 用 ServerTickEvent（1.20.4 确定存在），遍历服务器所有维度。
  */
 public final class TickEvents {
 
-    /** 每个实体上次受伤的 tick */
-    private static final Map<UUID, Long> LAST_HURT = new HashMap<>();
-    /** 每个实体的回血累计（用于每秒结算） */
     private static final Map<UUID, Integer> REGEN_ACC = new HashMap<>();
-    /** 每个实体的拆方块进度 */
     private static final Map<UUID, Integer> BREAK_PROGRESS = new HashMap<>();
 
     public static final String LAST_HURT_KEY = "cc_last_hurt";
 
     private TickEvents() {}
 
-    /** 受伤时由 PlayerEvents / MobEvents 调用，记录时间 */
     public static void markHurt(LivingEntity e) {
-        long t = e.level().getGameTime();
-        e.getPersistentData().putLong(LAST_HURT_KEY, t);
-        LAST_HURT.put(e.getUUID(), t);
+        e.getPersistentData().putLong(LAST_HURT_KEY, e.level().getGameTime());
         REGEN_ACC.remove(e.getUUID());
     }
 
     @SubscribeEvent
-    public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
 
-        // 永夜：锁定时间
-        if (isNightLocked(level)) {
-            level.setDayTime(18000);
+        for (ServerLevel level : server.getAllLevels()) {
+            // 永夜
+            if (isNightLocked(level)) {
+                level.setDayTime(18000);
+            }
+
+            if (level.getGameTime() % 20 != 0) continue;
+
+            Player ref = null;
+            for (Player p : level.players()) {
+                if (!p.isSpectator()) { ref = p; break; }
+            }
+            if (ref == null) continue;
+
+            handleRegen(level, ref);
+            handleBreakBlocks(level, ref);
         }
-
-        if (level.getGameTime() % 20 != 0) return;   // 每秒一次
-
-        Player nearest = null;
-        for (Player p : level.players()) {
-            if (!p.isSpectator()) { nearest = p; break; }
-        }
-        if (nearest == null) return;
-
-        handleRegen(level, nearest);
-        handleBreakBlocks(level, nearest);
     }
 
     private static boolean isNightLocked(ServerLevel level) {
@@ -76,30 +74,24 @@ public final class TickEvents {
         Contract regen = RunManager.firstOf(ref, Effect.REGEN);
         if (regen == null) return;
 
-        double perSec = regen.value();          // 0.05 或 0.10
-        long delayTicks = perSec >= 0.10 ? 200 : 280;   // 10s / 14s
+        double perSec = regen.value();
+        long delayTicks = perSec >= 0.10 ? 200 : 280;
 
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
-                ref.getBoundingBox().inflate(48))) {
-            if (!(e instanceof Mob mob)) continue;
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, ref.getBoundingBox().inflate(48))) {
             if (!(mob instanceof Enemy)) continue;
             if (mob.isDeadOrDying()) continue;
 
             long last = mob.getPersistentData().getLong(LAST_HURT_KEY);
-            long now = level.getGameTime();
-            if (now - last < delayTicks) continue;   // 还在脱战计时中
+            if (level.getGameTime() - last < delayTicks) continue;
 
             float max = mob.getMaxHealth();
             if (mob.getHealth() >= max) continue;
 
-            // 每秒回 perSec × max
-            float add = (float) (max * perSec);
-            int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0) + Math.round(add * 100);
+            int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0)
+                    + (int) Math.round(max * perSec * 100);
             int gain = acc / 100;
             REGEN_ACC.put(mob.getUUID(), acc % 100);
-            if (gain > 0) {
-                mob.setHealth(Math.min(max, mob.getHealth() + gain));
-            }
+            if (gain > 0) mob.setHealth(Math.min(max, mob.getHealth() + gain));
         }
     }
 
@@ -111,20 +103,15 @@ public final class TickEvents {
         for (Mob mob : level.getEntitiesOfClass(Mob.class, ref.getBoundingBox().inflate(16))) {
             if (!(mob instanceof Enemy)) continue;
             if (mob.isDeadOrDying()) continue;
+            if (mob.getNavigation().isDone()) continue;
 
-            Player target = level.getNearestPlayer(mob, 16);
-            if (target == null) continue;
-            if (mob.getNavigation().isDone()) continue;   // 没在寻路，不需要拆
-
-            // 找前方阻挡的方块
-            var dir = mob.getDirection();
-            var pos = mob.blockPosition().relative(dir);
+            var pos = mob.blockPosition().relative(mob.getDirection());
             var state = level.getBlockState(pos);
             if (state.isAir()) continue;
             if (!MobBreaker.canBreak(state)) continue;
 
             int prog = BREAK_PROGRESS.getOrDefault(mob.getUUID(), 0) + 1;
-            if (prog >= 2) {   // 2 秒拆一块
+            if (prog >= 2) {
                 level.destroyBlock(pos, false);
                 BREAK_PROGRESS.put(mob.getUUID(), 0);
             } else {
