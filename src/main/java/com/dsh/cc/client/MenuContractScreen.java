@@ -409,6 +409,10 @@ public class MenuContractScreen extends Screen {
         outline(g, cx, cy, 40, 16, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
+        // 左下角操作说明
+        g.drawString(font, "← → 横向滚动 · 拖动或滚轮 · 右键取消",
+                pageX + 118, bottomY + 11, GuiTheme.C_TEXT_DIM, false);
+
         // 确认
         int gx = pageX + pageW - 76;
         boolean hGo = inRect(mx, my, gx, cy, 72, 16);
@@ -528,8 +532,8 @@ public class MenuContractScreen extends Screen {
         if (dragging) {
             float ddx = (float) mx - dragStartX;
             float ddy = (float) my - dragStartY;
-            if (Math.abs(ddx) > 3) scrollX = clampX(dragStartScrollX + ddx);
-            if (Math.abs(ddy) > 3) scrollY = clampY(dragStartScrollY + ddy);
+            scrollX = clampX(dragStartScrollX + ddx);
+            scrollY = clampY(dragStartScrollY + ddy);
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -544,12 +548,39 @@ public class MenuContractScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (inRect(mx, my, gridX, gridY, gridW, gridH)) {
-            scrollY = clampY(scrollY + (float) sy * 16f);
+            // 按住 Shift 横向滚，否则纵向
+            boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
+            if (shift || Math.abs(sx) > Math.abs(sy)) {
+                scrollX = clampX(scrollX + (float) (sx != 0 ? sx : sy) * 24f);
+            } else {
+                scrollY = clampY(scrollY + (float) sy * 16f);
+            }
             return true;
         }
         return super.mouseScrolled(mx, my, sx, sy);
     }
 
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // ← → 横向滚动
+        if (keyCode == 263) {          // GLFW_KEY_LEFT
+            scrollX = clampX(scrollX - 24f);
+            return true;
+        }
+        if (keyCode == 262) {          // GLFW_KEY_RIGHT
+            scrollX = clampX(scrollX + 24f);
+            return true;
+        }
+        if (keyCode == 265) {          // GLFW_KEY_UP
+            scrollY = clampY(scrollY - 16f);
+            return true;
+        }
+        if (keyCode == 264) {          // GLFW_KEY_DOWN
+            scrollY = clampY(scrollY + 16f);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
     @Override
     public void onClose() {
         if (this.minecraft != null) this.minecraft.setScreen(parent);
