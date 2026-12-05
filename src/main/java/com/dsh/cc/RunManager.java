@@ -46,12 +46,32 @@ public final class RunManager {
         }
     }
 
-    private static final Map<UUID, Run> RUNS = new HashMap<>();
+    private static final Map<String, Run> RUNS = new HashMap<>();
 
     private RunManager() {}
 
+    /** 存档隔离：key = 存档hash + 玩家UUID */
+    private static String keyOf(Player p) {
+        String world = "unknown";
+        try {
+            var sl = p.level().getServer();
+            if (sl != null) {
+                world = sl.getWorldData().getLevelName() + "@" + sl.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            } else {
+                world = String.valueOf(p.level().dimension().location());
+            }
+        } catch (Throwable ignored) {
+        }
+        return world.hashCode() + ":" + p.getUUID();
+    }
+
     public static Run get(Player p) {
-        return RUNS.computeIfAbsent(p.getUUID(), k -> new Run());
+        return RUNS.computeIfAbsent(keyOf(p), k -> new Run());
+    }
+
+    /** 切换存档时清空（由 PlayerEvents 调用） */
+    public static void resetAll() {
+        RUNS.clear();
     }
 
     // ======================= 选择 / 清空 =======================
@@ -146,16 +166,20 @@ public final class RunManager {
     // ======================= 支援补给 =======================
 
     private static void grantFood(Player p, Contract c) {
-        if (!p.level().isClientSide()) {
-            for (int i = 0; i < (int) c.value(); i++) {
-                ItemStack st = new ItemStack(Items.BREAD, 1);
-                if (!p.getInventory().add(st)) p.drop(st, false);
-            }
+        if (p.level().isClientSide()) return;
+        int n = (int) c.value();
+        for (int i = 0; i < n; i++) {
+            ItemStack st = new ItemStack(Items.BREAD, 1);
+            if (!p.getInventory().add(st)) p.drop(st, false);
         }
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "§a[前线补给] 获得 " + n + " 个面包"), false);
     }
 
     private static void grantGear(Player p) {
         if (p.level().isClientSide()) return;
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "§a[工坊援助] 获得铁镐/铁剑/铁胸甲"), false);
         for (ItemStack st : new ItemStack[]{
                 new ItemStack(Items.IRON_PICKAXE),
                 new ItemStack(Items.IRON_SWORD),
@@ -168,12 +192,15 @@ public final class RunManager {
     private static void grantTorch(Player p, Contract c) {
         if (p.level().isClientSide()) return;
         int n = (int) c.value();
-        while (n > 0) {
-            int batch = Math.min(64, n);
+        int left = n;
+        while (left > 0) {
+            int batch = Math.min(64, left);
             ItemStack st = new ItemStack(Items.TORCH, batch);
             if (!p.getInventory().add(st)) p.drop(st, false);
-            n -= batch;
+            left -= batch;
         }
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "§a[应急储备] 获得 " + n + " 个火把"), false);
     }
 
     private static void grantNightVision(Player p) {
