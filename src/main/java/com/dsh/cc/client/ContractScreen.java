@@ -58,6 +58,21 @@ public class ContractScreen extends Screen {
             this.minecraft = Minecraft.getInstance();
         }
         super.init();
+
+        // super.init() 之后 MC 可能又抓取了鼠标，这里强制释放
+        Minecraft mc2 = Minecraft.getInstance();
+        try {
+            var mh = mc2.mouseHandler;
+            for (var m : mh.getClass().getDeclaredMethods()) {
+                if (m.getName().equals("releaseMouse") && m.getParameterCount() == 0) {
+                    m.setAccessible(true);
+                    m.invoke(mh);
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
         rows.clear();
         Map<Integer, Row> byScore = new LinkedHashMap<>();
         for (int s = 1; s <= 3; s++) {
@@ -107,15 +122,8 @@ public class ContractScreen extends Screen {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
-        // 首帧强制释放鼠标，避免光标被游戏锁在屏幕中心
-        if (!mouseReleasedOnce) {
-            mouseReleasedOnce = true;
-            try {
-                mc.mouseHandler.releaseMouse();
-            } catch (Throwable ignored) {
-            }
-        }
-
+        // 每帧强制切到 GUI 光标模式（= 系统桌面光标，释放鼠标）
+        MouseGrabHelper.ensureGuiCursor(mc);
         var run = RunManager.get(mc.player);
         var font = mc.font;
 
