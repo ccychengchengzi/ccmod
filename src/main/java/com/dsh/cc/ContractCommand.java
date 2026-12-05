@@ -6,7 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.neoforged.fml.loading.FMLEnvironment;
+
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +18,6 @@ public final class ContractCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("cc")
                 .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
-                .then(Commands.literal("ui").executes(ctx -> openUi(ctx.getSource())))
                 .then(Commands.literal("select")
                         .then(Commands.argument("ids", StringArgumentType.greedyString())
                                 .suggests((ctx, builder) -> {
@@ -39,28 +38,6 @@ public final class ContractCommand {
                             () -> Component.literal("Run abandoned, score " + run.score()), false);
                     return 1;
                 })));
-    }
-
-    /** /cc ui：只在客户端有效，通过反射避免服务端加载客户端类 */
-    private static int openUi(CommandSourceStack src) {
-        var player = src.getPlayer();
-        if (player == null) {
-            src.sendFailure(Component.literal("Must be run by a player"));
-            return 0;
-        }
-        if (FMLEnvironment.dist != net.neoforged.api.distmarker.Dist.CLIENT) {
-            src.sendFailure(Component.literal("This command only works on the client"));
-            return 0;
-        }
-        try {
-            Class<?> hooks = Class.forName("com.dsh.cc.client.ClientHooks");
-            var m = hooks.getMethod("openContractScreen");
-            m.invoke(null);
-            return 1;
-        } catch (Throwable t) {
-            src.sendFailure(Component.literal("Failed to open UI: " + t.getMessage()));
-            return 0;
-        }
     }
 
     private static int list(CommandSourceStack src) {
