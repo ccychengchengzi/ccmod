@@ -53,6 +53,10 @@ public class ContractScreen extends Screen {
 
     @Override
     protected void init() {
+        // 兜底：某些情况下 Screen.minecraft 未被外部赋值，这里手动补上
+        if (this.minecraft == null) {
+            this.minecraft = Minecraft.getInstance();
+        }
         super.init();
         rows.clear();
         Map<Integer, Row> byScore = new LinkedHashMap<>();
