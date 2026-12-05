@@ -155,18 +155,15 @@ public class EnemyIntelScreen extends Screen {
         Minecraft.getInstance().setScreen(parent);
     }
 
-    @Override
-    protected void rebuildWidgets() {
+        protected void rebuildWidgets() {
         // 不需要原版控件，跳过
     }
 
-    @Override
-    public boolean shouldRunNarration() {
+        public boolean shouldRunNarration() {
         return false;
     }
     /** 旁白系统会访问私有的 minecraft 字段，这里直接禁用，避免 NPE */
-    @Override
-    public void handleDelayedNarration() {
+        public void handleDelayedNarration() {
         // no-op
     }
     @Override
