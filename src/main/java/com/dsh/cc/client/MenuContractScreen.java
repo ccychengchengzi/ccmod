@@ -461,7 +461,20 @@ public class MenuContractScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+        public boolean mouseClicked(double mx, double my, int button) {
+        // —— 底部按钮优先处理（避免被卡片/拖动抢走）——
+        int cyBtn = bottomY + (GuiTheme.BOTTOM_H - 16) / 2;
+
+        if (inRect(mx, my, pageX + 70, cyBtn, 40, 16)) {
+            selected.clear();
+            return true;
+        }
+        if (inRect(mx, my, pageX + pageW - 76, cyBtn, 72, 16)) {
+            if (onDone != null) onDone.accept(new ArrayList<>(selected));
+            if (this.minecraft != null) this.minecraft.setScreen(parent);
+            return true;
+        }
+
         // 标签页
         int tx = gridX;
         for (int i = 0; i < TABS.length; i++) {
