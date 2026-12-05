@@ -45,6 +45,8 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(WearEvents::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(WearEvents::onHurt);
+        NeoForge.EVENT_BUS.addListener(AdaptEvents::onHurt);
+        NeoForge.EVENT_BUS.addListener(AdaptEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onRightClickBlock);
 
         // 客户端命令：反射挂载，避免服务端加载客户端类
@@ -55,6 +57,15 @@ public final class ContingencyContract {
                 LOG.info("[危机合约] client commands registered");
             } catch (Throwable t) {
                 LOG.warn("[危机合约] client commands unavailable: {}", t.toString());
+            }
+
+            // 渲染距离（迷雾/黑暗）：类里依赖 ClientTickEvent，可能不存在 → 用反射安全加载
+            try {
+                Class<?> rcls = Class.forName("com.dsh.cc.client.RenderDistance");
+                NeoForge.EVENT_BUS.register(rcls);
+                LOG.info("[危机合约] render distance hook registered");
+            } catch (Throwable t) {
+                LOG.warn("[危机合约] render distance unavailable: {}", t.toString());
             }
         }
 
