@@ -94,9 +94,38 @@ public final class SealManager {
             if (sealedCount(p) > 0) release(p);
             return;
         }
-        if (RunManager.has(p, Effect.SEAL) && !p.getPersistentData().contains(NEXT_KEY)) {
+
+        if (!RunManager.has(p, Effect.SEAL)) return;
+
+        // 进入下界：激活封印计时
+        if (!p.getPersistentData().contains(NEXT_KEY)) {
             p.getPersistentData().putLong(NEXT_KEY, p.level().getGameTime() + INTERVAL_TICKS);
         }
+
+        // 关闭来路的传送门（把附近的下界传送门方块全部移除）
+        destroyNearestPortal(p);
+    }
+
+    /** 找到玩家附近的下界传送门并拆除 */
+    private static void destroyNearestPortal(Player p) {
+        var level = p.level();
+        var origin = p.blockPosition();
+        int r = 12;
+
+        java.util.List<net.minecraft.core.BlockPos> portalBlocks = new java.util.ArrayList<>();
+        for (net.minecraft.core.BlockPos pos : net.minecraft.core.BlockPos.betweenClosed(
+                origin.offset(-r, -6, -r), origin.offset(r, 6, r))) {
+            if (level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
+                portalBlocks.add(pos.immutable());
+            }
+        }
+        if (portalBlocks.isEmpty()) return;
+
+        for (net.minecraft.core.BlockPos pos : portalBlocks) {
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "§c[封印] 来路的传送门已关闭，你只能往前走"), false);
     }
 
     /** 玩家 tick 驱动封印计时 */
