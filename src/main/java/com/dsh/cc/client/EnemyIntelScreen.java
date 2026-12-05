@@ -59,9 +59,9 @@ public class EnemyIntelScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         var mc = Minecraft.getInstance();
-        if (mc.player == null) return;   // 主菜单里没有 player
-        var run = RunManager.get(mc.player);
+        if (mc == null) return;
         var font = mc.font;
+        var player = mc.player;          // 主菜单里为 null，下面全部空安全
 
         g.fill(0, 0, this.width, this.height, 0x99000000);
         g.fill(pageX, pageY, pageX + pageW, pageY + pageH, GuiTheme.C_PANEL);
@@ -83,9 +83,9 @@ public class EnemyIntelScreen extends Screen {
         int bx0 = pageX + 6;
         boolean any = false;
         for (Effect e : new Effect[]{Effect.ENEMY_HP, Effect.ENEMY_ARMOR, Effect.ENEMY_ATK, Effect.ENEMY_SPD}) {
-            if (!RunManager.has(mc.player, e)) continue;
+            if (player == null || !RunManager.has(player, e)) continue;
             any = true;
-            double mul = RunManager.multiplier(mc.player, e);
+            double mul = player == null ? 1.0 : RunManager.multiplier(player, e);
             String tag = switch (e) {
                 case ENEMY_HP -> "生命 +" + Math.round((mul - 1) * 100) + "%";
                 case ENEMY_ARMOR -> "护甲 +" + (int) mul;
@@ -104,10 +104,10 @@ public class EnemyIntelScreen extends Screen {
         int cols = Math.max(2, Math.min(4, (pageW - 12) / 130));
         int cardW = (pageW - 12 - (cols - 1) * 6) / cols;
         int cardH = 30;
-        double hpMul = RunManager.multiplier(mc.player, Effect.ENEMY_HP);
-        int armorAdd = RunManager.has(mc.player, Effect.ENEMY_ARMOR) ? 8 : 0;
-        double atkMul = RunManager.multiplier(mc.player, Effect.ENEMY_ATK);
-        double spdMul = RunManager.multiplier(mc.player, Effect.ENEMY_SPD);
+        double hpMul = player == null ? 1.0 : RunManager.multiplier(player, Effect.ENEMY_HP);
+        int armorAdd = (player != null && RunManager.has(player, Effect.ENEMY_ARMOR)) ? 8 : 0;
+        double atkMul = player == null ? 1.0 : RunManager.multiplier(player, Effect.ENEMY_ATK);
+        double spdMul = player == null ? 1.0 : RunManager.multiplier(player, Effect.ENEMY_SPD);
 
         for (int i = 0; i < ENEMIES.size(); i++) {
             Enemy e = ENEMIES.get(i);
