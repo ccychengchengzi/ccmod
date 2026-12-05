@@ -123,7 +123,7 @@ public class MenuContractScreen extends Screen {
 
         bottomY = pageY + pageH - GuiTheme.BOTTOM_H;
 
-        leftW = Math.max(96, pageW / 4);
+        leftW = Math.max(104, pageW / 4);
         leftX = pageX;
         leftY = pageY + GuiTheme.TITLE_H;
         leftH = bottomY - leftY;
@@ -230,14 +230,14 @@ public class MenuContractScreen extends Screen {
         boolean hMap = inRect(mx, my, bx, y, bw, 16);
         g.fill(bx, y, bx + bw, y + 16, hMap ? 0xFF3A2C24 : 0xFF2A2119);
         outline(g, bx, y, bw, 16, GuiTheme.C_PANEL_EDGE);
-        g.drawString(font, "▣ 地图选择", bx + 4, y + 4,
+        g.drawString(font, leftW > 116 ? "▣ 地图选择" : "▣ 地图", bx + 4, y + 4,
                 hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
         y += 18;
 
         boolean hEnemy = inRect(mx, my, bx, y, bw, 16);
         g.fill(bx, y, bx + bw, y + 16, hEnemy ? 0xFF3A2C24 : 0xFF2A2119);
         outline(g, bx, y, bw, 16, GuiTheme.C_PANEL_EDGE);
-        g.drawString(font, "◈ 敌方情报", bx + 4, y + 4,
+        g.drawString(font, leftW > 116 ? "◈ 敌方情报" : "◈ 敌方", bx + 4, y + 4,
                 hEnemy ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
         y += 22;
 
@@ -349,7 +349,7 @@ public class MenuContractScreen extends Screen {
     }
 
     private void renderInfo(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
-        if (infoH < 20) return;
+        if (infoH < 24 || infoW < 80) return;
 
         int half = infoW / 2;
         // 左：已选中
@@ -367,6 +367,7 @@ public class MenuContractScreen extends Screen {
                 g.drawString(font, "...", hx, hy, GuiTheme.C_TEXT_DIM, false);
                 break;
             }
+            if (font.width(s) > half - 8) s = font.plainSubstrByWidth(s, half - 10);
             g.drawString(font, s, hx, hy, c.isSupport() ? 0xFFB9F0D5 : GuiTheme.C_TEXT, false);
             hy += 10;
         }
@@ -563,20 +564,20 @@ public class MenuContractScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // ← → 横向滚动
-        if (keyCode == 263) {          // GLFW_KEY_LEFT
-            scrollX = clampX(scrollX - 24f);
-            return true;
-        }
-        if (keyCode == 262) {          // GLFW_KEY_RIGHT
+        if (keyCode == 263) {          // LEFT
             scrollX = clampX(scrollX + 24f);
             return true;
         }
-        if (keyCode == 265) {          // GLFW_KEY_UP
-            scrollY = clampY(scrollY - 16f);
+        if (keyCode == 262) {          // RIGHT
+            scrollX = clampX(scrollX - 24f);
             return true;
         }
-        if (keyCode == 264) {          // GLFW_KEY_DOWN
+        if (keyCode == 265) {          // UP
             scrollY = clampY(scrollY + 16f);
+            return true;
+        }
+        if (keyCode == 264) {          // DOWN
+            scrollY = clampY(scrollY - 16f);
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
