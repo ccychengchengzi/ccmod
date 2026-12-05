@@ -2,7 +2,6 @@ package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.ContractRegistry.Effect;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -15,6 +14,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * 行动状态管理（阶段 1：内存态，重进存档会丢失；阶段 2 换成存档持久化）。
+ */
 public final class RunManager {
 
     public static final class Run {
@@ -40,16 +42,17 @@ public final class RunManager {
         return RUNS.computeIfAbsent(p.getUUID(), k -> new Run());
     }
 
+    /** 选一条合约。返回错误信息，null 表示成功。 */
     public static String select(Player p, String id) {
         Run run = get(p);
         Contract c = ContractRegistry.byId(id);
-        if (c == null) return "No such contract: " + id;
-        if (run.ids.contains(id)) return "Already selected: " + c.name();
+        if (c == null) return "没有这个合约：" + id;
+        if (run.ids.contains(id)) return "已经选过了：" + c.name();
         if (c.group() != null) {
             for (String other : run.ids) {
                 Contract o = ContractRegistry.byId(other);
                 if (o != null && c.group().equals(o.group())) {
-                    return "Conflicts with: " + o.name();
+                    return "与「" + o.name() + "」互斥，先取消它";
                 }
             }
         }
@@ -69,6 +72,7 @@ public final class RunManager {
         run.deaths = 0;
     }
 
+    /** 登录 / 重生 / 换维度后重新施加，因为属性修饰符可能被清掉。 */
     public static void reapply(Player p) {
         for (String id : get(p).ids) {
             Contract c = ContractRegistry.byId(id);
@@ -82,10 +86,10 @@ public final class RunManager {
 
     private static void apply(Player p, Contract c) {
         switch (c.effect()) {
-            case FLESH -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
-            case BLUNT -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);
-            case SLOW  -> addMod(p, Attributes.MOVEMENT_SPEED, c, c.value() - 1.0);
-            default -> { }
+            case FLESH    -> addMod(p, Attributes.MAX_HEALTH,   c, c.value() - 1.0);
+            case BLUNT    -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);
+            case SLOW     -> addMod(p, Attributes.MOVEMENT_SPEED, c, c.value() - 1.0);
+            default -> { /* 其他效果在事件里读取，不挂属性 */ }
         }
         if (c.effect() == Effect.FLESH) {
             float max = p.getMaxHealth();
@@ -98,13 +102,14 @@ public final class RunManager {
             case FLESH -> removeMod(p, Attributes.MAX_HEALTH, c);
             case BLUNT -> removeMod(p, Attributes.ATTACK_DAMAGE, c);
             case SLOW  -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
-            default -> { }
+            default -> {}
         }
         float max = p.getMaxHealth();
         if (p.getHealth() > max) p.setHealth(max);
     }
 
-    private static void addMod(Player p, Attribute attr, Contract c, double amount) {
+    private static void addMod(Player p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr,
+                               Contract c, double amount) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst == null) return;
         AttributeModifier mod = new AttributeModifier(uuidOf(c.id()), "cc:" + c.id(), amount,
@@ -112,11 +117,13 @@ public final class RunManager {
         if (!inst.hasModifier(mod)) inst.addPermanentModifier(mod);
     }
 
-    private static void removeMod(Player p, Attribute attr, Contract c) {
+    private static void removeMod(Player p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr,
+                                  Contract c) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst != null) inst.removeModifier(uuidOf(c.id()));
     }
 
+    /** 把所有同类效果乘起来，比如多档 fatigue 只会生效一个（互斥保证）。 */
     public static double multiplier(Player p, Effect effect) {
         double m = 1.0;
         for (String id : get(p).ids) {
