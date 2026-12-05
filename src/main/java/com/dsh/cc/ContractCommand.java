@@ -133,8 +133,7 @@ public final class ContractCommand {
         if (spd != null) sb.append("§7移速: §e")
                 .append(String.format("%.3f", spd.getValue())).append("\n");
 
-        // 适应抗性
-        sb.append("§7适应抗性: §b").append(AdaptEvents.describe(p)).append("\n");
+
 
         src.sendSuccess(() -> Component.literal(sb.toString()), false);
         return 1;
