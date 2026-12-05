@@ -144,8 +144,6 @@ public class ContractScreen extends Screen {
 
         g.drawString(font, "左键选 / 右键撤 · 滚轮翻行 · Esc 关闭",
                 pageX + 6, pageY + pageH - 10, GuiTheme.C_TEXT_DIM, false);
-
-        super.render(g, mouseX, mouseY, delta);
     }
 
     private void renderLeftPanel(GuiGraphics g, int mx, int my,
