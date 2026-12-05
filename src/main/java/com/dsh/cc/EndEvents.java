@@ -2,7 +2,6 @@ package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Effect;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -13,22 +12,18 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
-import net.neoforged.neoforge.event.server.ServerTickEvent;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 终局强化：
- *  - 龙威：末影龙生命 ×1.5
- *  - 水晶：水晶会重生
- *  - 群龙：末影龙附带小怪
+ * 终局：龙威 / 水晶 / 群龙。靠龙自己的 tick 驱动。
  */
 public final class EndEvents {
 
     private static final Map<UUID, Integer> ADD_TIMER = new HashMap<>();
-    private static int crystalTimer = 0;
+    private static final Map<UUID, Integer> CRYSTAL_TIMER = new HashMap<>();
 
     private EndEvents() {}
 
@@ -43,6 +38,7 @@ public final class EndEvents {
 
         handleDragonHp(player, dragon);
         handleAdds(player, dragon);
+        handleCrystals(player, dragon);
     }
 
     private static void handleDragonHp(Player player, EnderDragon dragon) {
@@ -66,7 +62,7 @@ public final class EndEvents {
         if (!RunManager.has(player, Effect.DRAGON_ADDS)) return;
 
         int t = ADD_TIMER.getOrDefault(dragon.getUUID(), 0) + 20;
-        if (t < 20 * 20) {
+        if (t < 400) {
             ADD_TIMER.put(dragon.getUUID(), t);
             return;
         }
@@ -84,38 +80,31 @@ public final class EndEvents {
         }
     }
 
-    /** 水晶重生 */
-    @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
-        for (ServerLevel level : event.getServer().getAllLevels()) {
-            if (level.dimension() != net.minecraft.world.level.Level.END) continue;
-            if (level.getGameTime() % 20 != 0) continue;
+    private static void handleCrystals(Player player, EnderDragon dragon) {
+        if (!RunManager.has(player, Effect.DRAGON_CRYSTAL)) return;
 
-            Player player = null;
-            for (Player p : level.players()) { player = p; break; }
-            if (player == null) continue;
-            if (!RunManager.has(player, Effect.DRAGON_CRYSTAL)) continue;
+        var crystals = dragon.level().getEntitiesOfClass(EndCrystal.class,
+                new net.minecraft.world.phys.AABB(-64, 0, -64, 64, 256, 64));
+        int alive = 0;
+        for (EndCrystal c : crystals) if (c.isAlive()) alive++;
+        if (alive >= 10) return;
 
-            var crystals = level.getEntitiesOfClass(EndCrystal.class,
-                    new net.minecraft.world.phys.AABB(-64, 0, -64, 64, 256, 64));
-            int alive = 0;
-            for (EndCrystal c : crystals) if (c.isAlive()) alive++;
-            if (alive >= 10) continue;
+        int t = CRYSTAL_TIMER.getOrDefault(dragon.getUUID(), 0) + 20;
+        if (t < 600) {
+            CRYSTAL_TIMER.put(dragon.getUUID(), t);
+            return;
+        }
+        CRYSTAL_TIMER.put(dragon.getUUID(), 0);
 
-            crystalTimer += 20;
-            if (crystalTimer < 20 * 30) continue;
-            crystalTimer = 0;
-
-            for (int r = 0; r < 10; r++) {
-                BlockPos pos = new BlockPos(r * 4 - 18, 70, (r % 2 == 0) ? 4 : -4);
-                if (!level.isEmptyBlock(pos)) continue;
-                EndCrystal crystal = EntityType.END_CRYSTAL.create(level);
-                if (crystal == null) break;
-                crystal.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0f, 0f);
-                crystal.setBeamTarget(new BlockPos(0, 70, 0));
-                level.addFreshEntity(crystal);
-                break;
-            }
+        for (int r = 0; r < 10; r++) {
+            BlockPos pos = new BlockPos(r * 4 - 18, 70, (r % 2 == 0) ? 4 : -4);
+            if (!dragon.level().isEmptyBlock(pos)) continue;
+            EndCrystal crystal = EntityType.END_CRYSTAL.create(dragon.level());
+            if (crystal == null) break;
+            crystal.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0f, 0f);
+            crystal.setBeamTarget(new BlockPos(0, 70, 0));
+            dragon.level().addFreshEntity(crystal);
+            break;
         }
     }
 }
