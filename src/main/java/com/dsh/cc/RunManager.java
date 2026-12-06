@@ -149,9 +149,51 @@ public final class RunManager {
             case FLESH -> removeMod(p, Attributes.MAX_HEALTH, c);
             case BLUNT -> removeMod(p, Attributes.ATTACK_DAMAGE, c);
             case SLOW -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
-            case SUP_NIGHTVISION -> p.removeEffect(MobEffects.NIGHT_VISION);
             default -> { }
         }
+        clearMobEffects(p);
+        float max = p.getMaxHealth();
+        if (p.getHealth() > max) p.setHealth(max);
+    }
+
+    /** 清掉合约造成的药水效果 */
+    static void clearMobEffects(Player p) {
+        try {
+            p.removeEffect(MobEffects.NIGHT_VISION);
+            p.removeEffect(MobEffects.BLINDNESS);
+            p.removeEffect(MobEffects.DARKNESS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 彻底重置：清掉所有合约修饰符和效果 */
+    public static void hardReset(Player p) {
+        Run run = get(p);
+        for (String id : run.ids) {
+            Contract c = ContractRegistry.byId(id);
+            if (c != null) remove(p, c);
+        }
+        run.ids.clear();
+        run.active = false;
+        run.deaths = 0;
+        run.reviveUsed = false;
+
+        try {
+            for (var attr : new Attribute[]{
+                    Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE,
+                    Attributes.MOVEMENT_SPEED, Attributes.ARMOR}) {
+                var inst = p.getAttribute(attr);
+                if (inst == null) continue;
+                var toRemove = new java.util.ArrayList<AttributeModifier>();
+                for (var m : inst.getModifiers()) {
+                    if (m.name() != null && m.name().startsWith("cc:")) toRemove.add(m);
+                }
+                for (var m : toRemove) inst.removeModifier(m.getId());
+            }
+        } catch (Throwable ignored) {
+        }
+
+        clearMobEffects(p);
         float max = p.getMaxHealth();
         if (p.getHealth() > max) p.setHealth(max);
     }
