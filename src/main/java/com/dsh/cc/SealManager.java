@@ -134,6 +134,7 @@ public final class SealManager {
         if (!(event.getEntity() instanceof Player p)) return;
         if (p.level().isClientSide()) return;
         if (p.level().dimension() != net.minecraft.world.level.Level.NETHER) return;
+        if (p.level().getGameTime() % 20 != 0) return;
         if (!RunManager.has(p, Effect.SEAL)) return;
         if (sealedCount(p) >= MAX_SEAL) return;
 
