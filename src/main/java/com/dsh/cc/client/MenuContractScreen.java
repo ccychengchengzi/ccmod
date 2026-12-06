@@ -29,8 +29,12 @@ public class MenuContractScreen extends Screen {
 
     private static final class Row {
         final int score;
+        final int tier;
         final List<Contract> fallback = new ArrayList<>();
-        Row(int score) { this.score = score; }
+        Row(int score) {
+            this.score = score;
+            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(3, score / 10));
+        }
     }
 
     private static final class Slot {
