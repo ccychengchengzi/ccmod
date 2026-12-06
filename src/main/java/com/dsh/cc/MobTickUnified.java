@@ -3,6 +3,8 @@ package com.dsh.cc;
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.ContractRegistry.Effect;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -17,10 +19,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 合并的 mob tick 处理（性能优化版）。
+ * 所有 mob 相关的 tick 处理，合并成一个监听器。
  *
- * 把 猎手(FOLLOW_RANGE) / 压制(ATTACK_SPEED) / 爆破 / 充血 合到一个监听器里，
- * 每只 mob 每 20 tick 只调用一次 getNearestPlayer。
+ * 性能要点：
+ *   - 一次 LivingTickEvent 里只调一次 getNearestPlayer
+ *   - 全部功能共用一个 20 tick 节流
+ *   - 用 gameTime 做局部变量，避免重复调用
  */
 public final class MobTickUnified {
 
@@ -31,6 +35,7 @@ public final class MobTickUnified {
 
     private static final Map<UUID, Integer> REGEN_ACC = new HashMap<>();
     private static final Map<UUID, Integer> BREAK_PROGRESS = new HashMap<>();
+    private static final Map<UUID, Integer> CHARGE_CD = new HashMap<>();
 
     private MobTickUnified() {}
 
@@ -39,28 +44,85 @@ public final class MobTickUnified {
         if (!(event.getEntity() instanceof Mob mob)) return;
         if (mob.level().isClientSide()) return;
         if (mob.isDeadOrDying()) return;
-        if (!(mob instanceof Enemy)) return;
 
-        // 每 20 tick（1 秒）处理一次
-        if (mob.level().getGameTime() % 20 != 0) return;
+        long gt = mob.level().getGameTime();
+
+        // 统一 20 tick 节流（1 秒）
+        if (gt % 20 != 0) return;
+
+        boolean hostile = mob instanceof Enemy;
 
         Player near = mob.level().getNearestPlayer(mob, 64);
         if (near == null) return;
 
-        // ---- 猎手：FOLLOW_RANGE ----
+        // ---- 中立生物愤怒（含动物冲刺）----
+        if (!hostile) {
+            handleAnger(mob, near);
+            return;
+        }
+
+        // ---- 以下仅敌对生物 ----
         updateFollowRange(mob, RunManager.has(near, Effect.HUNTER));
-
-        // ---- 压制：ATTACK_SPEED ----
         updateAttackSpeed(mob, near);
-
-        // ---- 充血：每秒回血 ----
-        handleRegen(mob, near);
-
-        // ---- 爆破 ----
+        handleRegen(mob, near, gt);
         handleBreak(mob, near);
     }
 
-    // ======================= 猎手 =======================
+    // ======================= 愤怒 =======================
+
+    private static void handleAnger(Mob mob, Player near) {
+        if (!RunManager.has(near, Effect.ANGER)) return;
+
+        if (mob instanceof Animal) {
+            charge(mob, near);
+            return;
+        }
+        if (mob.getTarget() == near) return;
+
+        try {
+            mob.setTarget(near);
+            mob.setLastHurtByMob(near);
+            if (mob instanceof NeutralMob nm) {
+                nm.setPersistentAngerTarget(near.getUUID());
+                nm.startPersistentAngerTimer();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void charge(Mob mob, Player player) {
+        double dist = mob.distanceTo(player);
+
+        if (dist < 1.5) {
+            int cd = CHARGE_CD.getOrDefault(mob.getUUID(), 0);
+            if (cd > 0) {
+                CHARGE_CD.put(mob.getUUID(), cd - 20);
+                return;
+            }
+            float dmg = mob.getBbWidth() > 0.8f ? 3.0f : 2.0f;
+            player.hurt(mob.damageSources().mobAttack(mob), dmg);
+
+            double dx = player.getX() - mob.getX();
+            double dz = player.getZ() - mob.getZ();
+            double len = Math.sqrt(dx * dx + dz * dz);
+            if (len > 0.001) player.push(dx / len * 0.4, 0.3, dz / len * 0.4);
+            CHARGE_CD.put(mob.getUUID(), 30);
+            return;
+        }
+
+        if (dist < 20) {
+            mob.getLookControl().setLookAt(player, 30f, 30f);
+            mob.getNavigation().moveTo(player, 1.6);
+            if (mob.horizontalCollision && mob.onGround()) {
+                try {
+                    mob.getJumpControl().jump();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    // ======================= 属性 =======================
 
     private static void updateFollowRange(Mob mob, boolean hunter) {
         AttributeInstance inst = mob.getAttribute(Attributes.FOLLOW_RANGE);
@@ -75,15 +137,12 @@ public final class MobTickUnified {
         }
     }
 
-    // ======================= 压制 =======================
-
     private static void updateAttackSpeed(Mob mob, Player near) {
         AttributeInstance inst = mob.getAttribute(Attributes.ATTACK_SPEED);
         if (inst == null) return;
 
         Contract c = RunManager.firstOf(near, Effect.SUPPRESS);
         double reduce = (c != null) ? c.value() : 0;
-
         AttributeModifier cur = inst.getModifier(SUPPRESS_ID);
 
         if (reduce > 0) {
@@ -105,13 +164,13 @@ public final class MobTickUnified {
 
     // ======================= 充血 =======================
 
-    private static void handleRegen(Mob mob, Player near) {
+    private static void handleRegen(Mob mob, Player near, long gt) {
         Contract regen = RunManager.firstOf(near, Effect.REGEN);
         if (regen == null) return;
 
         long last = mob.getPersistentData().getLong("cc_last_hurt");
         long delay = (regen.value() >= 0.10) ? 200 : 280;
-        if (mob.level().getGameTime() - last < delay) return;
+        if (gt - last < delay) return;
 
         float max = mob.getMaxHealth();
         if (mob.getHealth() >= max) return;
