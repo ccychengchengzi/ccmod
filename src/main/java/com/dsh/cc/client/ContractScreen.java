@@ -39,7 +39,7 @@ public class ContractScreen extends Screen {
     }
 
     /** 对齐系列（顺序即列顺序） */
-    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked"};
+    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked", "elite", "tough", "daytime", "nighttime"};
 
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
@@ -580,7 +580,12 @@ public class ContractScreen extends Screen {
             case ENEMY_SPD -> "所有敌人移动速度提升 " + Math.round((c.value() - 1) * 100) + "%";
             case SWARM -> "敌人刷新数量提升 " + Math.round((c.value() - 1) * 100) + "%";
             case ELITE -> "约 " + Math.round(c.value() * 100) + "% 敌人成为精英";
-            case NIGHT -> "世界时间永久锁定为夜晚";
+            case TOUGH -> "敌人血量低于 " + Math.round(c.value() * 100) + "% 时，其伤害翻倍";
+            case NIGHT -> c.value() < 0
+                    ? "白天时间延长（支援，扣 3 分）"
+                    : c.value() >= 1.0
+                    ? "世界时间永久锁定为夜晚"
+                    : "夜晚时间延长 " + Math.round(c.value() * 100) + "%（怪物更多）";
             case FOG -> "视野距离压缩至 " + (int) c.value() + " 格";
             case ORE -> "矿物掉落数量减半";
             case NO_ENCHANT -> "禁止使用附魔台与铁砧";
