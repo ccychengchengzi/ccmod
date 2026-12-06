@@ -56,7 +56,10 @@ public final class GracePeriod {
         Player p = event.getEntity();
         if (p.level().isClientSide()) return;
 
-        if (PendingContracts.has() || !RunManager.get(p).ids.isEmpty()) {
+        // 已经有发育期就不再重复开
+        if (inGrace(p)) return;
+
+        if (!RunManager.get(p).ids.isEmpty()) {
             start(p);
             p.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                     "\u00a7a[\u5371\u673a\u5408\u7ea6] \u53d1\u80b2\u671f "
@@ -82,11 +85,11 @@ public final class GracePeriod {
             return;
         }
 
-        // grace ends -> apply contracts
+        // grace ends -> apply contracts（先设 active，再 reapply）
         clear(p);
-        RunManager.reapply(p);
         RunManager.Run run = RunManager.get(p);
         run.active = true;
+        RunManager.reapply(p);
         p.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                 "\u00a7c[\u5371\u673a\u5408\u7ea6] \u53d1\u80b2\u671f\u7ed3\u675f\uff01\u5408\u7ea6\u5df2\u751f\u6548 \u00b7 \u98ce\u9669\u5206 "
                         + run.score()));
