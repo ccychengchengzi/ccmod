@@ -34,8 +34,12 @@ public class ContractScreen extends Screen {
 
     private static final class Row {
         final int score;
-        final List<Contract> fallback = new ArrayList<>();  // 不在对齐列里的单档词条
-        Row(int score) { this.score = score; }
+        final int tier;
+        final List<Contract> fallback = new ArrayList<>();
+        Row(int score) {
+            this.score = score;
+            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(3, score / 10));
+        }
     }
 
     /** 对齐系列（顺序即列顺序） */
@@ -80,7 +84,7 @@ public class ContractScreen extends Screen {
         // ---- 构建列与行 ----
         slots.clear();
         rows.clear();
-        for (int s = 1; s <= 3; s++) rows.add(new Row(s));
+        for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));   // 支援行
 
         // 1) 先放对齐系列：每个 group 一列
@@ -102,7 +106,7 @@ public class ContractScreen extends Screen {
         // 2) 填充：有 group 的进对应列（支援进 score=0 行）
         for (Contract c : ContractRegistry.all()) {
             String g = c.group();
-            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score()));
+            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
             boolean isSup = c.isSupport() || c.score() < 0;
 
             if (g != null && groupSlots.containsKey(g)) {
@@ -286,7 +290,7 @@ public class ContractScreen extends Screen {
             int col = 0;
             // 1) 对齐槽位：空槽不占位
             for (Slot slot : slots) {
-                Contract sc = slot.byScore[row.score];
+                Contract sc = slot.byScore[row.tier];
                 if (sc == null) continue;
                 int x = baseX + col * perCard;
                 drawCard(g, font, run, sc, x, y, mx, my, ri, col);
@@ -316,7 +320,7 @@ public class ContractScreen extends Screen {
     private Contract contractAt(int ri, int col) {
         Row row = rows.get(ri);
         if (col < slots.size()) {
-            return slots.get(col).byScore[row.score];
+            return slots.get(col).byScore[row.tier];
         }
         int idx = col - slots.size();
         return idx >= 0 && idx < row.fallback.size() ? row.fallback.get(idx) : null;
