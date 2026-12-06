@@ -174,6 +174,9 @@ public class ContractScreen extends Screen {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
+        // 顺便刷新渲染距离
+        RenderDistanceCtl.tick();
+
         var run = RunManager.get(mc.player);
         var font = mc.font;
 
