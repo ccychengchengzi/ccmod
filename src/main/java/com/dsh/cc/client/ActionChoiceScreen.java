@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * 「开始行动」后的选择界面。
+ * 「开始行动」后的提示界面：提示玩家回主菜单创建世界。
  */
 public class ActionChoiceScreen extends Screen {
 
@@ -29,8 +29,8 @@ public class ActionChoiceScreen extends Screen {
         if (mc == null) return;
         var font = mc.font;
 
-        int w = Math.min(280, this.width - 20);
-        int h = 130;
+        int w = Math.min(300, this.width - 20);
+        int h = 150;
         int x = (this.width - w) / 2;
         int y = (this.height - h) / 2;
 
@@ -53,44 +53,44 @@ public class ActionChoiceScreen extends Screen {
             }
         } catch (Throwable ignored) {
         }
-        String info = "已选 " + count + " 条 · 风险分 " + score;
+        String info = "已选 " + count + " 条 · 风险分 " + score
+                + " · 建议 " + GuiTheme.suggestedPlayers(score) + " 人";
         g.drawString(font, info, x + (w - font.width(info)) / 2, y + 26, GuiTheme.C_TEXT_MUTED, false);
 
         hover = -1;
 
-        // 创建新世界
+        // 开始行动按钮
         int bw = w - 40;
         int bx = x + 20;
         int by = y + 48;
-        boolean h1 = inRect(mouseX, mouseY, bx, by, bw, 22);
+        boolean h1 = inRect(mouseX, mouseY, bx, by, bw, 24);
         if (h1) hover = 0;
-        g.fill(bx, by, bx + bw, by + 22, h1 ? 0xFFE85C00 : 0xFF8A5320);
-        outline(g, bx, by, bw, 22, h1 ? 0xFFFF9D4D : 0xFF6B4318);
-        String t1 = "创建新世界";
-        g.drawString(font, t1, bx + (bw - font.width(t1)) / 2, by + 7, 0xFF1A0F04, false);
+        g.fill(bx, by, bx + bw, by + 24, h1 ? 0xFFE85C00 : 0xFF8A5320);
+        outline(g, bx, by, bw, 24, h1 ? 0xFFFF9D4D : 0xFF6B4318);
+        String t1 = "开始行动";
+        g.drawString(font, t1, bx + (bw - font.width(t1)) / 2, by + 8, 0xFF1A0F04, false);
 
-        // 返回
-        int by2 = by + 30;
-        boolean h2 = inRect(mouseX, mouseY, bx, by2, bw, 22);
-        if (h2) hover = 1;
-        g.fill(bx, by2, bx + bw, by2 + 22, h2 ? 0xFF3A2C24 : 0xFF2A2119);
-        outline(g, bx, by2, bw, 22, GuiTheme.C_PANEL_EDGE);
-        String t2 = "返回";
-        g.drawString(font, t2, bx + (bw - font.width(t2)) / 2, by2 + 7,
-                h2 ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+        // 小字说明
+        String tip1 = "点击后返回主界面";
+        String tip2 = "再次点击「创建新世界」即可开始";
+        g.drawString(font, tip1, x + (w - font.width(tip1)) / 2, by + 30, GuiTheme.C_TEXT_DIM, false);
+        g.drawString(font, tip2, x + (w - font.width(tip2)) / 2, by + 42, GuiTheme.C_TEXT_DIM, false);
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (this.minecraft == null) return false;
 
-        if (hover == 0) {
-            // 创建新世界 → 打开原版界面
-            WorldLauncher.openVanillaCreateWorld(this.minecraft);
-            return true;
-        }
-        if (hover == 1) {
-            this.minecraft.setScreen(null);
+        int w = Math.min(300, this.width - 20);
+        int h = 150;
+        int x = (this.width - w) / 2;
+        int y = (this.height - h) / 2;
+        int bx = x + 20;
+        int by = y + 48;
+
+        if (inRect(mx, my, bx, by, w - 40, 24)) {
+            // 回主菜单
+            this.minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             return true;
         }
         return super.mouseClicked(mx, my, button);
@@ -98,7 +98,9 @@ public class ActionChoiceScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (this.minecraft != null) this.minecraft.setScreen(null);
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+        }
     }
 
     protected void rebuildWidgets() {}
