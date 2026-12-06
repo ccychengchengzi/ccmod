@@ -89,6 +89,12 @@ public class ActionChoiceScreen extends Screen {
         int by = y + 48;
 
         if (inRect(mx, my, bx, by, w - 40, 24)) {
+            // 标记：已选过合约，下次点「创建新世界」不再拦截
+            try {
+                Class<?> hook = Class.forName("com.dsh.cc.client.CreateWorldHook");
+                hook.getMethod("markInvoked").invoke(null);
+            } catch (Throwable ignored) {
+            }
             // 回主菜单
             this.minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             return true;
