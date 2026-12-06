@@ -108,6 +108,9 @@ public final class RunManager {
     }
 
     public static void reapply(Player p) {
+        // 发育期内不应用
+        if (GracePeriod.inGrace(p)) return;
+
         for (String id : get(p).ids) {
             Contract c = ContractRegistry.byId(id);
             if (c != null) apply(p, c);
@@ -121,6 +124,9 @@ public final class RunManager {
     }
 
     private static void apply(Player p, Contract c) {
+        // 发育期内不应用任何效果
+        if (GracePeriod.inGrace(p)) return;
+
         switch (c.effect()) {
             case FLESH -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
             case BLUNT -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);
@@ -212,6 +218,9 @@ public final class RunManager {
     // ======================= 查询 =======================
 
     public static double multiplier(Player p, Effect effect) {
+        // 发育期内所有合约无效
+        if (GracePeriod.inGrace(p)) return 1.0;
+
         double m = 1.0;
         for (String id : get(p).ids) {
             Contract c = ContractRegistry.byId(id);
@@ -221,6 +230,8 @@ public final class RunManager {
     }
 
     public static boolean has(Player p, Effect effect) {
+        // 发育期内所有合约无效
+        if (GracePeriod.inGrace(p)) return false;
         for (String id : get(p).ids) {
             Contract c = ContractRegistry.byId(id);
             if (c != null && c.effect() == effect) return true;
@@ -229,6 +240,7 @@ public final class RunManager {
     }
 
     public static Contract firstOf(Player p, Effect effect) {
+        if (GracePeriod.inGrace(p)) return null;
         for (String id : get(p).ids) {
             Contract c = ContractRegistry.byId(id);
             if (c != null && c.effect() == effect) return c;
