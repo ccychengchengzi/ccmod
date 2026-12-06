@@ -39,7 +39,7 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(SealManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EndEvents::onDragonTick);
 
-        NeoForge.EVENT_BUS.addListener(AngerEvents::onMobTick);
+
 
         NeoForge.EVENT_BUS.addListener(GracePeriod::onLogin);
         NeoForge.EVENT_BUS.addListener(GracePeriod::onLogout);
