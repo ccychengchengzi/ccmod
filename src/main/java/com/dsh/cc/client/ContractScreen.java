@@ -39,7 +39,10 @@ public class ContractScreen extends Screen {
     }
 
     /** 对齐系列（顺序即列顺序） */
-    private static final String[] ALIGN_GROUPS = {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked", "elite", "tough", "daytime", "nighttime"};
+    private static final String[] ALIGN_GROUPS = {
+            "flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked",
+            "vuln", "earmor", "ehp", "swarm", "elite", "tough",
+            "nighttime", "sight", "immortal"};
 
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
@@ -87,20 +90,33 @@ public class ContractScreen extends Screen {
             groupSlots.put(g, s);
             slots.add(s);
         }
-
-        // 2) 把每条合约塞进对应槽位
         for (Contract c : ContractRegistry.all()) {
-            if (c.isSupport()) {
-                rows.get(3).fallback.add(c);      // 支援行
-                continue;
-            }
             String g = c.group();
+            if (g != null && !groupSlots.containsKey(g)) {
+                Slot s = new Slot(g);
+                groupSlots.put(g, s);
+                slots.add(s);
+            }
+        }
+
+        // 2) 填充：有 group 的进对应列（支援进 score=0 行）
+        for (Contract c : ContractRegistry.all()) {
+            String g = c.group();
+            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score()));
+            boolean isSup = c.isSupport() || c.score() < 0;
+
             if (g != null && groupSlots.containsKey(g)) {
-                int sc = Math.max(1, Math.min(3, c.score()));
-                groupSlots.get(g).byScore[sc] = c;
+                if (isSup) {
+                    groupSlots.get(g).byScore[0] = c;
+                } else {
+                    groupSlots.get(g).byScore[sc] = c;
+                }
             } else {
-                int sc = Math.max(1, Math.min(3, c.score()));
-                rows.get(sc - 1).fallback.add(c);
+                if (isSup) {
+                    rows.get(3).fallback.add(c);
+                } else {
+                    rows.get(sc - 1).fallback.add(c);
+                }
             }
         }
 
