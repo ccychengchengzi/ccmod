@@ -6,47 +6,44 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /**
- * Grace period: for the first 120 seconds after joining, no contract effect applies.
- * When it ends, all contracts are applied automatically.
+ * Grace period: no contract effects for the first 120 seconds.
+ *
+ * Uses an in-memory map instead of NBT so that RunManager.has() stays cheap.
  */
 public final class GracePeriod {
 
-    /** 120 seconds */
     public static final int GRACE_SECONDS = 120;
 
-    private static final String KEY = "cc_grace_end";
+    /** playerUUID -> grace end game tick */
+    private static final Map<UUID, Long> END = new HashMap<>();
 
     private GracePeriod() {}
 
-    private static long graceEnd(Player p) {
-        return p.getPersistentData().getLong(KEY);
-    }
-
-    private static void setGraceEnd(Player p, long t) {
-        p.getPersistentData().putLong(KEY, t);
-    }
-
     public static boolean inGrace(Player p) {
-        long end = graceEnd(p);
-        if (end <= 0) return false;
+        Long end = END.get(p.getUUID());
+        if (end == null) return false;
         return p.level().getGameTime() < end;
     }
 
     public static int remainingSeconds(Player p) {
-        long end = graceEnd(p);
-        if (end <= 0) return 0;
+        Long end = END.get(p.getUUID());
+        if (end == null) return 0;
         long left = end - p.level().getGameTime();
         return left > 0 ? (int) (left / 20) : 0;
     }
 
     public static void start(Player p) {
         if (p.level().isClientSide()) return;
-        setGraceEnd(p, p.level().getGameTime() + GRACE_SECONDS * 20L);
+        END.put(p.getUUID(), p.level().getGameTime() + GRACE_SECONDS * 20L);
     }
 
     public static void clear(Player p) {
-        p.getPersistentData().remove(KEY);
+        END.remove(p.getUUID());
     }
 
     // ======================= events =======================
@@ -55,16 +52,16 @@ public final class GracePeriod {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         Player p = event.getEntity();
         if (p.level().isClientSide()) return;
-
-        // 已经有发育期就不再重复开
         if (inGrace(p)) return;
 
         if (!RunManager.get(p).ids.isEmpty()) {
             start(p);
-            p.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "\u00a7a[\u5371\u673a\u5408\u7ea6] \u53d1\u80b2\u671f "
-                            + GRACE_SECONDS + " \u79d2\uff0c\u5408\u7ea6\u6548\u679c\u6682\u4e0d\u751f\u6548"));
         }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        END.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
@@ -72,8 +69,8 @@ public final class GracePeriod {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         if (p.level().isClientSide()) return;
 
-        long end = graceEnd(p);
-        if (end <= 0) return;
+        Long end = END.get(p.getUUID());
+        if (end == null) return;
 
         long now = p.level().getGameTime();
         if (now < end) {
@@ -85,8 +82,7 @@ public final class GracePeriod {
             return;
         }
 
-        // grace ends -> apply contracts（先设 active，再 reapply）
-        clear(p);
+        END.remove(p.getUUID());
         RunManager.Run run = RunManager.get(p);
         run.active = true;
         RunManager.reapply(p);
