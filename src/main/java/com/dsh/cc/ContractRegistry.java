@@ -30,7 +30,7 @@ public final class ContractRegistry {
         ENEMY_HP, ENEMY_ARMOR, ENEMY_ATK, ENEMY_SPD, SWARM, ELITE,
         HUNTER, HIGH_PRESSURE, REGEN, ANGER, BREAK_BLOCK,
         // --- C 环境 ---
-        NIGHT, FOG, DARK, ORE, NO_ENCHANT, SEAL,
+        NIGHT, FOG, DARK, ORE, NO_ENCHANT, SEAL, TOUGH,
         // --- D 终局 ---
         DRAGON_HP, DRAGON_CRYSTAL, DRAGON_ADDS,
         // --- E 规则 ---
@@ -99,7 +99,9 @@ public final class ContractRegistry {
         add("swarm",  "增殖",        3, Effect.SWARM, 1.50, null);
         add("highp",  "高压",        2, Effect.HIGH_PRESSURE, 1.00, null);
         add("hunter", "猎手",        1, Effect.HUNTER, 1.50, null);
-        add("elite",  "精英",        3, Effect.ELITE, 0.10, null);
+        add("elite1", "精英 I",      1, Effect.ELITE, 0.05, "elite");
+        add("elite2", "精英 II",     2, Effect.ELITE, 0.10, "elite");
+        add("elite3", "精英 III",    3, Effect.ELITE, 0.15, "elite");
 
         add("regen1", "充血 I",      2, Effect.REGEN, 0.05, "regen");   // 14秒后每秒5%
         add("regen2", "充血 II",     3, Effect.REGEN, 0.10, "regen");   // 10秒后每秒10%
@@ -107,8 +109,16 @@ public final class ContractRegistry {
         add("anger",  "愤怒",        3, Effect.ANGER, 1.00, null);
         add("breakb", "爆破",        3, Effect.BREAK_BLOCK, 1.00, null);
 
+        add("tough1", "坚忍 I",      1, Effect.TOUGH, 0.30, "tough");
+        add("tough2", "坚忍 II",     2, Effect.TOUGH, 0.40, "tough");
+        add("tough3", "坚忍 III",    3, Effect.TOUGH, 0.50, "tough");
+
         // ================= C 环境与进程 =================
-        add("night",  "永夜",        3, Effect.NIGHT, 1.00, null);
+        // 永夜四档：-3(白天+50%) / 1(夜晚+50%) / 2(夜晚+75%) / 3(永夜)
+        add("dayhelp", "白日",       -3, Effect.NIGHT, -0.50, "daytime");
+        add("night1", "入夜 I",       1, Effect.NIGHT, 0.50, "nighttime");
+        add("night2", "入夜 II",      2, Effect.NIGHT, 0.75, "nighttime");
+        add("night3", "永夜",         3, Effect.NIGHT, 1.00, "nighttime");
         add("fog",    "迷雾",        1, Effect.FOG, 8.00, "sight");
         add("dark",   "黑暗",        2, Effect.DARK, 1.00, "sight");
         add("ore",    "贫瘠",        2, Effect.ORE, 0.50, null);
