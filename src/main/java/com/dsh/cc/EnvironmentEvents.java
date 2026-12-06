@@ -30,14 +30,7 @@ public final class EnvironmentEvents {
                     Integer.MAX_VALUE, 0, false, false));
         }
 
-        // 迷雾：失明（视野压缩到最短）
-        if (RunManager.has(p, Effect.FOG)) {
-            var bl = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
-            if (bl == null || bl.getDuration() < 60) {
-                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.BLINDNESS, 100, 0, false, false));
-            }
-        }
+
 
         // 饥饿：按倍率额外扣饱食度（1.5x / 1.75x / 2.0x）
         if (RunManager.has(p, Effect.HUNGER) && p.level().getGameTime() % 40 == 0) {
@@ -55,15 +48,6 @@ public final class EnvironmentEvents {
                         food.setFoodLevel((int) Math.max(0, food.getFoodLevel() - Math.ceil(rest)));
                     }
                 }
-            }
-        }
-
-        // 黑暗：持续失明
-        if (RunManager.has(p, Effect.DARK)) {
-            var bl = p.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
-            if (bl == null || bl.getDuration() < 200) {
-                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.BLINDNESS, 300, 0, false, false));
             }
         }
 
