@@ -1,13 +1,19 @@
 package com.dsh.cc.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /**
- * 「开始行动」后的选择界面：创建新世界 / 返回。
+ * 直接创建世界并进入游戏（不经过原版建世界界面）。
  *
- * 点「创建新世界」→ 打开原版创建世界界面（不再反射构造）
- * 点「返回」→ 回到上一界面
+ * 基于 WorldOpenFlows#createFreshLevel：
+ *   mc.createWorldOpenFlows().createFreshLevel(name, settings, options, worldGen, parent)
  */
 public final class WorldLauncher {
 
@@ -15,36 +21,82 @@ public final class WorldLauncher {
 
     private WorldLauncher() {}
 
-    /** 打开选择界面 */
     public static void create(Minecraft mc) {
         if (mc == null) return;
-        try {
-            mc.setScreen(new ActionChoiceScreen());
-        } catch (Throwable t) {
-            LOG.warn("[危机合约] 打开选择界面失败: {}", t.toString());
-        }
-    }
 
-    /** 直接打开原版创建世界（由「创建新世界」按钮调用） */
-    public static void openVanillaCreateWorld(Minecraft mc) {
-        if (mc == null) return;
-        LOG.info("[危机合约] 打开原版创建世界界面");
-        try {
-            // 放行：让 CreateWorldHook 不要拦截
-            CreateWorldHook.suppress = true;
+        // 用 WorldOptions 里玩家设的值（没有就用默认）
+        String worldName = com.dsh.cc.WorldOptions.worldName;
+        if (worldName == null || worldName.isBlank()) worldName = "新的世界";
 
-            // 回主菜单，让玩家自己点「单人游戏 → 创建新的世界」
-            mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
-            LOG.info("[危机合约] 已回主菜单，请点「单人游戏 → 创建新的世界」");
-            return;
-        } catch (Throwable t) {
-            LOG.warn("[危机合约] 打开失败: {}", t.toString());
-        }
+        int gmIdx = com.dsh.cc.WorldOptions.gameMode;
+        GameType gameType = switch (gmIdx) {
+            case 1 -> GameType.CREATIVE;
+            default -> GameType.SURVIVAL;
+        };
+        boolean hardcore = gmIdx == 2;
 
-        // 兜底
+        Difficulty diff = switch (com.dsh.cc.WorldOptions.difficulty) {
+            case 0 -> Difficulty.PEACEFUL;
+            case 1 -> Difficulty.EASY;
+            case 3 -> Difficulty.HARD;
+            default -> Difficulty.NORMAL;
+        };
+
+        boolean allowCommands = com.dsh.cc.WorldOptions.cheats;
+
+        // 避免重名
+        String finalName = worldName;
+        int suffix = 1;
         try {
-            mc.setScreen(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(null));
+            while (mc.getLevelSource().levelExists(finalName) && suffix < 100) {
+                finalName = worldName + " (" + suffix + ")";
+                suffix++;
+            }
         } catch (Throwable ignored) {
+        }
+
+        try {
+            GameRules rules = new GameRules();
+            LevelSettings settings = new LevelSettings(
+                    finalName,
+                    gameType,
+                    hardcore,
+                    diff,
+                    allowCommands,
+                    rules,
+                    WorldDataConfiguration.DEFAULT);
+
+            // 种子
+            WorldOptions options;
+            String seed = com.dsh.cc.WorldOptions.seed;
+            if (seed != null && !seed.isBlank()) {
+                long seedVal;
+                try {
+                    seedVal = Long.parseLong(seed.trim());
+                } catch (Throwable t) {
+                    seedVal = seed.trim().hashCode();
+                }
+                options = new WorldOptions(seedVal, true, false);
+            } else {
+                options = WorldOptions.defaultWithRandomSeed();
+            }
+
+            LOG.info("[危机合约] 创建世界: {} / {} / {}", finalName, gameType, diff);
+
+            mc.createWorldOpenFlows().createFreshLevel(
+                    finalName,
+                    settings,
+                    options,
+                    WorldPresets::createNormalWorldDimensions,
+                    mc.screen);
+
+            LOG.info("[危机合约] createFreshLevel 已调用");
+        } catch (Throwable t) {
+            LOG.error("[危机合约] 创建世界失败", t);
+            try {
+                mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+            } catch (Throwable ignored) {
+            }
         }
     }
 }
