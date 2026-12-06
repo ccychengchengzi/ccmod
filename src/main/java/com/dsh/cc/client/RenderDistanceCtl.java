@@ -8,12 +8,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
 /**
- * 迷雾 / 黑暗：压缩客户端渲染距离（真实视野半径）。
+ * Fog / Dark: shrink the client render distance.
  *
- *   迷雾 → 32 格（2 区块）
- *   黑暗 → 16 格（1 区块）
+ *   Dark  -> 1 chunk  (16 blocks)
+ *   Fog   -> 2 chunks (32 blocks)
  *
- * 用玩家 tick 驱动（LivingEvent.LivingTickEvent 在客户端也会触发）。
+ * Driven by player tick (LivingEvent.LivingTickEvent fires on the client too).
  */
 public final class RenderDistanceCtl {
 
@@ -24,14 +24,15 @@ public final class RenderDistanceCtl {
     @SubscribeEvent
     public static void onPlayerTick(LivingEvent.LivingTickEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer p)) return;
+
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.options == null) return;
 
         int target = 0;
         if (RunManager.has(p, Effect.DARK)) {
-            target = 1;      // 1 区块 = 16 格
+            target = 1;
         } else if (RunManager.has(p, Effect.FOG)) {
-            target = 2;      // 32 格
+            target = 2;
         }
 
         if (target > 0) {
