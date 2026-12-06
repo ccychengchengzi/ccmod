@@ -268,13 +268,12 @@ public class ContractScreen extends Screen {
             }
 
             int col = 0;
-            // 1) 对齐槽位（多档系列在这一列）
+            // 1) 对齐槽位：空槽不占位
             for (Slot slot : slots) {
-                Contract c = slot.byScore[row.score];
+                Contract sc = slot.byScore[row.score];
+                if (sc == null) continue;
                 int x = baseX + col * perCard;
-                if (c != null) {
-                    drawCard(g, font, run, c, x, y, mx, my, ri, col);
-                }
+                drawCard(g, font, run, sc, x, y, mx, my, ri, col);
                 col++;
             }
             // 2) 该行的单档词条
@@ -586,7 +585,7 @@ public class ContractScreen extends Screen {
                     : c.value() >= 1.0
                     ? "世界时间永久锁定为夜晚"
                     : "夜晚时间延长 " + Math.round(c.value() * 100) + "%（怪物更多）";
-            case FOG -> "视野距离压缩至 " + (int) c.value() + " 格";
+            case FOG -> "视野半径压缩至 " + (int) c.value() + " 格";
             case ORE -> "矿物掉落数量减半";
             case NO_ENCHANT -> "禁止使用附魔台与铁砧";
             case DRAGON_HP -> "末影龙生命值提升 " + Math.round((c.value() - 1) * 100) + "%";
@@ -600,7 +599,7 @@ public class ContractScreen extends Screen {
                     : "敌人 14 秒未受伤后，每秒回复 5% 生命";
             case ANGER -> "所有中立与友方生物转为敌对";
             case BREAK_BLOCK -> "敌人可破坏阻挡路径的方块";
-            case DARK -> "屏幕暗角，亮度感知降低";
+            case DARK -> "视野半径压缩至 " + (int) c.value() + " 格";
             case SEAL -> "进入下界后每 60 秒封印一格物品";
             case DRAGON_CRYSTAL -> "末地水晶数量翻倍且会重生";
             case DRAGON_ADDS -> "末影龙附带小怪增援";
@@ -610,6 +609,7 @@ public class ContractScreen extends Screen {
             case SUP_NIGHTVISION -> "永久夜视";
             case SUP_TORCH -> "开局获得 " + (int) c.value() + " 个火把";
             case SUP_REVIVE -> "死亡后原地复活一次";
+            case SUP_DAY -> "白天时间延长，夜晚更短（支援技能）";
             default -> "";
         };
     }
