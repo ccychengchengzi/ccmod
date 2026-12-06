@@ -44,6 +44,16 @@ public final class ToughEvents {
         if (p.level().isClientSide()) return;
         if (p.level().getGameTime() % 200 != 0) return;
 
+        // 白日（支援）：让时间保持在白天
+        if (RunManager.has(p, Effect.SUP_DAY)) {
+            if (p.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                long t = sl.getDayTime() % 24000;
+                if (t > 11000 && t < 13000) {
+                    sl.setDayTime(1800);
+                }
+            }
+        }
+
         var night = RunManager.firstOf(p, Effect.NIGHT);
         if (night == null) return;
 
