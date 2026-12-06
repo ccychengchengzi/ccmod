@@ -10,14 +10,17 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
 /**
  * Fog / Dark: shrink the client render distance.
  *
- *   Dark  -> 1 chunk  (16 blocks)
- *   Fog   -> 2 chunks (32 blocks)
+ *   Dark -> 1 chunk (16 blocks)
+ *   Fog  -> 2 chunks (32 blocks)
  *
- * Driven by player tick (LivingEvent.LivingTickEvent fires on the client too).
+ * IMPORTANT: only change renderDistance when the value actually differs,
+ * otherwise chunk reloading causes lag.
  */
 public final class RenderDistanceCtl {
 
     private static int saved = -1;
+    /** 防止频繁触发 */
+    private static int lastApplied = -1;
 
     private RenderDistanceCtl() {}
 
@@ -35,6 +38,10 @@ public final class RenderDistanceCtl {
             target = 2;
         }
 
+        // 只在状态变化时动手
+        if (target == lastApplied) return;
+        lastApplied = target;
+
         if (target > 0) {
             if (saved < 0) {
                 saved = mc.options.renderDistance().get();
@@ -43,7 +50,9 @@ public final class RenderDistanceCtl {
                 mc.options.renderDistance().set(target);
             }
         } else if (saved >= 0) {
-            mc.options.renderDistance().set(saved);
+            if (mc.options.renderDistance().get() != saved) {
+                mc.options.renderDistance().set(saved);
+            }
             saved = -1;
         }
     }
