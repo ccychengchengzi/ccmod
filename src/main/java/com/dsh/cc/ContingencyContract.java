@@ -31,22 +31,21 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHeal);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDeath);
         NeoForge.EVENT_BUS.addListener(MobEvents::onFinalizeSpawn);
-        NeoForge.EVENT_BUS.addListener(TickEvents::onMobTick);
+        NeoForge.EVENT_BUS.addListener(MobTickUnified::onMobTick);
         NeoForge.EVENT_BUS.addListener(TickEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDimensionChange);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onItemUse);
         NeoForge.EVENT_BUS.addListener(SealManager::onDimension);
         NeoForge.EVENT_BUS.addListener(SealManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EndEvents::onDragonTick);
-        NeoForge.EVENT_BUS.addListener(HunterEvents::onMobTick);
-        NeoForge.EVENT_BUS.addListener(BreakerEvents::onMobTick);
+
         NeoForge.EVENT_BUS.addListener(AngerEvents::onMobTick);
-        NeoForge.EVENT_BUS.addListener(SuppressEvents::onMobTick);
+
         NeoForge.EVENT_BUS.addListener(GracePeriod::onLogin);
         NeoForge.EVENT_BUS.addListener(GracePeriod::onLogout);
         NeoForge.EVENT_BUS.addListener(GracePeriod::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(ToughEvents::onHurt);
-        NeoForge.EVENT_BUS.addListener(ToughEvents::onPlayerTick);
+
         
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EnvironmentEvents::onBlockBreak);
