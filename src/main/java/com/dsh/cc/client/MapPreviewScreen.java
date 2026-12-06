@@ -166,9 +166,10 @@ public class MapPreviewScreen extends Screen {
     private long seedHash() {
         if (seed == null || seed.trim().isEmpty()) return 0L;
         String s = seed.trim();
-        // 数字种子直接用
-        try { return Long.parseLong(s); } catch (Throwable ignored) { }
-        // 文本种子用 Java String.hashCode（和 MC 一致）
+        try {
+            return Long.parseLong(s);
+        } catch (Throwable ignored) {
+        }
         return s.hashCode();
     }
 
