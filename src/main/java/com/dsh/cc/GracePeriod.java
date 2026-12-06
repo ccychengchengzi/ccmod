@@ -73,6 +73,9 @@ public final class GracePeriod {
         if (end == null) return;
 
         long now = p.level().getGameTime();
+
+        // 每 20 tick 才检查一次
+        if (now % 20 != 0) return;
         if (now < end) {
             long left = end - now;
             if (left % 200 == 0) {
