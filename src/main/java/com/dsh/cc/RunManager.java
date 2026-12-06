@@ -124,8 +124,9 @@ public final class RunManager {
     }
 
     private static void apply(Player p, Contract c) {
-        // 发育期内不应用任何效果
+        // 发育期内、或还没开始行动时不应用任何效果
         if (GracePeriod.inGrace(p)) return;
+        if (!get(p).active) return;
 
         switch (c.effect()) {
             case FLESH -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
