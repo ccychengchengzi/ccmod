@@ -48,7 +48,6 @@ public final class WorldLauncher {
 
             // ---- 游戏规则（必须 setDefaults，否则规则为空）----
             GameRules rules = new GameRules();
-            rules.setAllDefaults();
 
             LevelSettings settings = new LevelSettings(
                     worldName,
