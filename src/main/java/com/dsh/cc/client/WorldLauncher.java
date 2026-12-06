@@ -38,7 +38,7 @@ public final class WorldLauncher {
 
         if (screen != null) {
             fillInputs(screen);
-            CreateWorldHook.allowCreateWorldScreen = true;
+            CreateWorldHook.suppress = true;
             mc.setScreen(screen);
             LOG.info("[危机合约] 已打开建世界界面");
             return;
