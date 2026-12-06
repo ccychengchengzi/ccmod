@@ -36,7 +36,7 @@ public final class PlayerEvents {
         Player p = event.getEntity();
         if (p.level().isClientSide()) return;
 
-        // 主菜单里选好的合约：进世界后自动应用
+        // 先记录合约（但不生效），发育期结束再应用
         if (PendingContracts.has()) {
             RunManager.clear(p);
             for (String id : PendingContracts.get()) {
