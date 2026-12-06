@@ -53,6 +53,14 @@ public final class PlayerEvents {
         RunManager.reapply(p);
     }
 
+    /** 登出时清掉所有效果，避免残留 */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        Player p = event.getEntity();
+        if (p.level().isClientSide()) return;
+        RunManager.clearMobEffects(p);
+    }
+
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         RunManager.reapply(event.getEntity());
