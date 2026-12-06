@@ -93,7 +93,7 @@ public class MenuContractScreen extends Screen {
 
         slots.clear();
         rows.clear();
-        for (int s = 1; s <= 3; s++) rows.add(new Row(s));
+        for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));
 
         Map<String, Slot> groupSlots = new LinkedHashMap<>();
@@ -115,7 +115,7 @@ public class MenuContractScreen extends Screen {
         // 填充：有 group 的进对应列（支援进 score=0 行），无 group 的进 fallback
         for (Contract c : ContractRegistry.all()) {
             String g = c.group();
-            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score()));
+            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
             boolean isSup = c.isSupport() || c.score() < 0;
 
             if (g != null && groupSlots.containsKey(g)) {
@@ -315,7 +315,7 @@ public class MenuContractScreen extends Screen {
 
             int col = 0;
             for (Slot slot : slots) {
-                Contract c = slot.byScore[row.score];
+                Contract c = slot.byScore[row.tier];
                 if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
                 col++;
             }
@@ -462,7 +462,7 @@ public class MenuContractScreen extends Screen {
 
     private Contract contractAt(int ri, int col) {
         Row row = rows.get(ri);
-        if (col < slots.size()) return slots.get(col).byScore[row.score];
+        if (col < slots.size()) return slots.get(col).byScore[row.tier];
         int idx = col - slots.size();
         return idx >= 0 && idx < row.fallback.size() ? row.fallback.get(idx) : null;
     }
