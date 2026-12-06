@@ -56,95 +56,95 @@ public final class ContractRegistry {
         if (!BY_ID.isEmpty()) return;
 
         // ================= A 自身削弱 =================
-        add("flesh1", "血肉之躯 I",  1, Effect.FLESH, 0.80, "flesh");
-        add("flesh2", "血肉之躯 II", 2, Effect.FLESH, 0.60, "flesh");
-        add("flesh3", "血肉之躯 III",3, Effect.FLESH, 0.40, "flesh");
+        add("flesh1", "血肉之躯 I", 10, Effect.FLESH, 0.80, "flesh");
+        add("flesh2", "血肉之躯 II", 20, Effect.FLESH, 0.60, "flesh");
+        add("flesh3", "血肉之躯 III", 30, Effect.FLESH, 0.40, "flesh");
 
-        add("blunt",  "钝刃",        2, Effect.BLUNT, 0.70, null);
-        add("vuln1",  "破甲 I",      1, Effect.VULNERABLE, 1.10, "vuln");
-        add("vuln2",  "破甲 II",     2, Effect.VULNERABLE, 1.30, "vuln");
-        add("slow",   "迟缓",        1, Effect.SLOW, 0.75, null);
+        add("blunt", "钝刃", 20, Effect.BLUNT, 0.70, null);
+        add("vuln1", "破甲 I", 10, Effect.VULNERABLE, 1.10, "vuln");
+        add("vuln2", "破甲 II", 20, Effect.VULNERABLE, 1.30, "vuln");
+        add("slow", "迟缓", 10, Effect.SLOW, 0.75, null);
 
-        add("mine1",  "疲劳 I",      1, Effect.MINE, 0.80, "fatigue");
-        add("mine2",  "疲劳 II",     2, Effect.MINE, 0.60, "fatigue");
-        add("mine3",  "疲劳 III",    3, Effect.MINE, 0.40, "fatigue");
+        add("mine1", "疲劳 I", 10, Effect.MINE, 0.80, "fatigue");
+        add("mine2", "疲劳 II", 20, Effect.MINE, 0.60, "fatigue");
+        add("mine3", "疲劳 III", 30, Effect.MINE, 0.40, "fatigue");
 
-        add("noheal", "禁疗",        2, Effect.HEAL, 0.50, null);
-        add("hunger1", "饥饿 I",     1, Effect.HUNGER, 1.50, "hunger");
-        add("hunger2", "饥饿 II",    2, Effect.HUNGER, 1.75, "hunger");
-        add("hunger3", "饥饿 III",   3, Effect.HUNGER, 2.00, "hunger");
-        add("naked1", "赤裸 I",      1, Effect.NAKED, 1.00, "naked");
-        add("naked2", "赤裸 II",     2, Effect.NAKED, 2.00, "naked");
-        add("naked3", "赤裸 III",    3, Effect.NAKED, 3.00, "naked");
-        add("banuse", "封禁",        2, Effect.BAN_CONSUME, 1.00, null);
-        add("rawonly","铁胃",        1, Effect.RAW_ONLY, 1.00, null);
-        add("poison", "中毒",        2, Effect.POISON_HIT, 1.00, null);
+        add("noheal", "禁疗", 20, Effect.HEAL, 0.50, null);
+        add("hunger1", "饥饿 I", 10, Effect.HUNGER, 1.50, "hunger");
+        add("hunger2", "饥饿 II", 20, Effect.HUNGER, 1.75, "hunger");
+        add("hunger3", "饥饿 III", 30, Effect.HUNGER, 2.00, "hunger");
+        add("naked1", "赤裸 I", 10, Effect.NAKED, 1.00, "naked");
+        add("naked2", "赤裸 II", 20, Effect.NAKED, 2.00, "naked");
+        add("naked3", "赤裸 III", 30, Effect.NAKED, 3.00, "naked");
+        add("banuse", "封禁", 20, Effect.BAN_CONSUME, 1.00, null);
+        add("rawonly", "铁胃", 10, Effect.RAW_ONLY, 1.00, null);
+        add("poison", "中毒", 20, Effect.POISON_HIT, 1.00, null);
 
-        add("break1", "破损 I",      1, Effect.DURABILITY, 1.10, "wear");
-        add("break2", "破损 II",     2, Effect.DURABILITY, 1.30, "wear");
-        add("break3", "破损 III",    3, Effect.DURABILITY, 1.50, "wear");
+        add("break1", "破损 I", 10, Effect.DURABILITY, 1.10, "wear");
+        add("break2", "破损 II", 20, Effect.DURABILITY, 1.30, "wear");
+        add("break3", "破损 III", 30, Effect.DURABILITY, 1.50, "wear");
 
-        add("adapt1", "适应 I",      1, Effect.ADAPT, 0.10, "adapt");
-        add("adapt2", "适应 II",     2, Effect.ADAPT, 0.25, "adapt");
-        add("adapt3", "适应 III",    3, Effect.ADAPT, 0.50, "adapt");
+        add("adapt1", "适应 I", 10, Effect.ADAPT, 0.10, "adapt");
+        add("adapt2", "适应 II", 20, Effect.ADAPT, 0.25, "adapt");
+        add("adapt3", "适应 III", 30, Effect.ADAPT, 0.50, "adapt");
 
-        add("sup1", "压制 I",        1, Effect.SUPPRESS, 0.20, "suppress");
-        add("sup2", "压制 II",       2, Effect.SUPPRESS, 0.30, "suppress");
-        add("sup3", "压制 III",      3, Effect.SUPPRESS, 0.40, "suppress");
+        add("sup1", "压制 I", 10, Effect.SUPPRESS, 0.20, "suppress");
+        add("sup2", "压制 II", 20, Effect.SUPPRESS, 0.30, "suppress");
+        add("sup3", "压制 III", 30, Effect.SUPPRESS, 0.40, "suppress");
 
         // ================= B 敌人强化 =================
-        add("ehp1",  "精锐 I",       1, Effect.ENEMY_HP, 1.50, "ehp");
-        add("ehp2",  "精锐 II",      2, Effect.ENEMY_HP, 2.00, "ehp");
-        add("ehp3",  "精锐 III",     3, Effect.ENEMY_HP, 3.00, "ehp");
-        add("earmor1","重甲 I",      1, Effect.ENEMY_ARMOR, 4.00, "earmor");
-        add("earmor2","重甲 II",     2, Effect.ENEMY_ARMOR, 8.00, "earmor");
-        add("eatk",   "狂暴",        2, Effect.ENEMY_ATK, 1.50, null);
-        add("espd",   "疾行",        2, Effect.ENEMY_SPD, 1.30, null);
-        add("swarm1", "增殖 I",      1, Effect.SWARM, 1.15, "swarm");
-        add("swarm3", "增殖 III",    3, Effect.SWARM, 1.50, "swarm");
-        add("highp",  "高压",        2, Effect.HIGH_PRESSURE, 1.00, null);
-        add("hunter", "猎手",        1, Effect.HUNTER, 1.50, null);
-        add("elite1", "精英 I",      1, Effect.ELITE, 0.05, "elite");
-        add("elite2", "精英 II",     2, Effect.ELITE, 0.10, "elite");
-        add("elite3", "精英 III",    3, Effect.ELITE, 0.15, "elite");
+        add("ehp1", "精锐 I", 10, Effect.ENEMY_HP, 1.50, "ehp");
+        add("ehp2", "精锐 II", 20, Effect.ENEMY_HP, 2.00, "ehp");
+        add("ehp3", "精锐 III", 30, Effect.ENEMY_HP, 3.00, "ehp");
+        add("earmor1", "重甲 I", 10, Effect.ENEMY_ARMOR, 4.00, "earmor");
+        add("earmor2", "重甲 II", 20, Effect.ENEMY_ARMOR, 8.00, "earmor");
+        add("eatk", "狂暴", 20, Effect.ENEMY_ATK, 1.50, null);
+        add("espd", "疾行", 20, Effect.ENEMY_SPD, 1.30, null);
+        add("swarm1", "增殖 I", 10, Effect.SWARM, 1.15, "swarm");
+        add("swarm3", "增殖 III", 30, Effect.SWARM, 1.50, "swarm");
+        add("highp", "高压", 20, Effect.HIGH_PRESSURE, 1.00, null);
+        add("hunter", "猎手", 10, Effect.HUNTER, 1.50, null);
+        add("elite1", "精英 I", 10, Effect.ELITE, 0.05, "elite");
+        add("elite2", "精英 II", 20, Effect.ELITE, 0.10, "elite");
+        add("elite3", "精英 III", 30, Effect.ELITE, 0.15, "elite");
 
-        add("regen1", "充血 I",      2, Effect.REGEN, 0.05, "regen");   // 14秒后每秒5%
-        add("regen2", "充血 II",     3, Effect.REGEN, 0.10, "regen");   // 10秒后每秒10%
+        add("regen1", "充血 I", 20, Effect.REGEN, 0.05, "regen");   // 14秒后每秒5%
+        add("regen2", "充血 II", 30, Effect.REGEN, 0.10, "regen");   // 10秒后每秒10%
 
-        add("anger",  "愤怒",        3, Effect.ANGER, 1.00, null);
-        add("breakb", "爆破",        3, Effect.BREAK_BLOCK, 1.00, null);
+        add("anger", "愤怒", 30, Effect.ANGER, 1.00, null);
+        add("breakb", "爆破", 30, Effect.BREAK_BLOCK, 1.00, null);
 
-        add("tough1", "坚忍 I",      1, Effect.TOUGH, 0.30, "tough");
-        add("tough2", "坚忍 II",     2, Effect.TOUGH, 0.40, "tough");
-        add("tough3", "坚忍 III",    3, Effect.TOUGH, 0.50, "tough");
+        add("tough1", "坚忍 I", 10, Effect.TOUGH, 0.30, "tough");
+        add("tough2", "坚忍 II", 20, Effect.TOUGH, 0.40, "tough");
+        add("tough3", "坚忍 III", 30, Effect.TOUGH, 0.50, "tough");
 
         // ================= C 环境与进程 =================
         // 永夜四档：-3(白天+50%) / 1(夜晚+50%) / 2(夜晚+75%) / 3(永夜)
 
-        add("night1", "入夜 I",       1, Effect.NIGHT, 0.50, "nighttime");
-        add("night2", "入夜 II",      2, Effect.NIGHT, 0.75, "nighttime");
-        add("night3", "永夜",         3, Effect.NIGHT, 1.00, "nighttime");
-        add("fog",    "迷雾",        1, Effect.FOG, 32.00, "sight");
-        add("dark",   "黑暗",        2, Effect.DARK, 16.00, "sight");
-        add("ore",    "贫瘠",        2, Effect.ORE, 0.50, null);
-        add("noenc",  "禁附",        2, Effect.NO_ENCHANT, 1.00, null);
-        add("seal",   "封印",        3, Effect.SEAL, 1.00, null);
+        add("night1", "入夜 I", 10, Effect.NIGHT, 0.50, "nighttime");
+        add("night2", "入夜 II", 20, Effect.NIGHT, 0.75, "nighttime");
+        add("night3", "永夜", 30, Effect.NIGHT, 1.00, "nighttime");
+        add("fog", "迷雾", 10, Effect.FOG, 32.00, "sight");
+        add("dark", "黑暗", 20, Effect.DARK, 16.00, "sight");
+        add("ore", "贫瘠", 20, Effect.ORE, 0.50, null);
+        add("noenc", "禁附", 20, Effect.NO_ENCHANT, 1.00, null);
+        add("seal", "封印", 30, Effect.SEAL, 1.00, null);
 
         // ================= D 终局强化 =================
-        add("dragon",  "龙威",       2, Effect.DRAGON_HP, 1.50, null);
-        add("crystal", "水晶",       2, Effect.DRAGON_CRYSTAL, 2.00, null);
-        add("adds",    "群龙",       3, Effect.DRAGON_ADDS, 1.00, null);
+        add("dragon", "龙威", 20, Effect.DRAGON_HP, 1.50, null);
+        add("crystal", "水晶", 20, Effect.DRAGON_CRYSTAL, 2.00, null);
+        add("adds", "群龙", 30, Effect.DRAGON_ADDS, 1.00, null);
 
         // ================= E 规则变更 =================
-        add("hardcore", "极限模式",  3, Effect.HARDCORE, 1.00, "immortal");
+        add("hardcore", "极限模式", 30, Effect.HARDCORE, 1.00, "immortal");
 
         // ================= S 支援（负分） =================
-        add("supfood", "前线补给",  -1, Effect.SUP_FOOD, 16, null);
-        add("supgear", "工坊援助",  -2, Effect.SUP_GEAR, 1, null);
-        add("supnight","侦察支援",  -1, Effect.SUP_NIGHTVISION, 1, "sight");
-        add("suptorch","应急储备",  -2, Effect.SUP_TORCH, 32, null);
-        add("suprevive","返魂之约", -3, Effect.SUP_REVIVE, 1, "immortal");
-        add("dayhelp", "白日",       -3, Effect.SUP_DAY, 1, null);
+        add("supfood", "前线补给", -10, Effect.SUP_FOOD, 16, null);
+        add("supgear", "工坊援助", -20, Effect.SUP_GEAR, 1, null);
+        add("supnight", "侦察支援", -10, Effect.SUP_NIGHTVISION, 1, "sight");
+        add("suptorch", "应急储备", -20, Effect.SUP_TORCH, 32, null);
+        add("suprevive", "返魂之约", -30, Effect.SUP_REVIVE, 1, "immortal");
+        add("dayhelp", "白日", -30, Effect.SUP_DAY, 1, null);
     }
 
     private static void add(String id, String name, int score, Effect effect, double value, String group) {
