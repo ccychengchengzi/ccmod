@@ -220,7 +220,16 @@ public class MapPreviewScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         if (this.minecraft == null) return false;
 
-        int w = lw, x = lx - 10, y = ly, h = lh;
+        // 不依赖 render 缓存的布局，直接算
+        int w = Math.min(380, this.width - 16);
+        int h = Math.min(300, this.height - 16);
+        int x = (this.width - w) / 2;
+        int y = (this.height - h) / 2;
+        int lx = x + 10;
+        int ly2 = y;
+        int nameY = y + 32;
+        int seedY = y + 64;
+        int nameW = w / 2 - 20;
 
         // 输入框
         if (inRect(mx, my, lx, nameY, nameW, 16)) {
