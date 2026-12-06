@@ -179,17 +179,17 @@ public final class RunManager {
         run.deaths = 0;
         run.reviveUsed = false;
 
+        // 用 UUID 前缀判断：所有合约修饰符的 UUID 都是 nameUUIDFromBytes("cc:" + id)
         try {
+            // 重建所有可能合约的 UUID，逐个移除
             for (var attr : new Attribute[]{
                     Attributes.MAX_HEALTH, Attributes.ATTACK_DAMAGE,
                     Attributes.MOVEMENT_SPEED, Attributes.ARMOR}) {
                 var inst = p.getAttribute(attr);
                 if (inst == null) continue;
-                var toRemove = new java.util.ArrayList<AttributeModifier>();
-                for (var m : inst.getModifiers()) {
-                    if (m.name() != null && m.name().startsWith("cc:")) toRemove.add(m);
+                for (Contract c2 : ContractRegistry.all()) {
+                    inst.removeModifier(uuidOf(c2.id()));
                 }
-                for (var m : toRemove) inst.removeModifier(m.getId());
             }
         } catch (Throwable ignored) {
         }
