@@ -63,27 +63,27 @@ public final class GuiTheme {
      *   61+  → 6 人
      */
     public static int suggestedPlayers(int score) {
-        if (score <= 10) return 1;
-        if (score <= 20) return 2;
-        if (score <= 30) return 3;
-        if (score <= 45) return 4;
-        if (score <= 60) return 5;
+        if (score <= 100) return 1;
+        if (score <= 200) return 2;
+        if (score <= 300) return 3;
+        if (score <= 450) return 4;
+        if (score <= 600) return 5;
         return 6;
     }
 
     /** 难度描述 */
     public static String difficultyLabel(int score) {
-        if (score <= 10) return "轻松";
-        if (score <= 20) return "正常";
-        if (score <= 30) return "困难";
-        if (score <= 45) return "极难";
-        if (score <= 60) return "专家";
+        if (score <= 100) return "轻松";
+        if (score <= 200) return "正常";
+        if (score <= 300) return "困难";
+        if (score <= 450) return "极难";
+        if (score <= 600) return "专家";
         return "地狱";
     }
     public static int scoreTier(int score) {
-        if (score >= 35) return 3;
-        if (score >= 25) return 2;
-        if (score >= 15) return 1;
+        if (score >= 350) return 3;
+        if (score >= 250) return 2;
+        if (score >= 150) return 1;
         return 0;
     }
 
