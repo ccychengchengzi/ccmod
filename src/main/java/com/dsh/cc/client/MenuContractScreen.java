@@ -40,7 +40,9 @@ public class MenuContractScreen extends Screen {
     }
 
     private static final String[] ALIGN_GROUPS =
-            {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked", "elite", "tough", "daytime", "nighttime"};
+            {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked",
+             "vuln", "earmor", "ehp", "swarm", "elite", "tough",
+             "nighttime", "sight", "immortal"};
 
     private static final String[] TABS = {"全部", "危机", "支援"};
 
@@ -100,18 +102,34 @@ public class MenuContractScreen extends Screen {
             groupSlots.put(g, s);
             slots.add(s);
         }
-
+        // 合约里出现但 ALIGN_GROUPS 没列出的 group，补一列
         for (Contract c : ContractRegistry.all()) {
-            if (c.isSupport()) {
-                rows.get(3).fallback.add(c);
-                continue;
-            }
             String g = c.group();
-            int sc = Math.max(1, Math.min(3, c.score()));
+            if (g != null && !groupSlots.containsKey(g)) {
+                Slot s = new Slot(g);
+                groupSlots.put(g, s);
+                slots.add(s);
+            }
+        }
+
+        // 填充：有 group 的进对应列（支援进 score=0 行），无 group 的进 fallback
+        for (Contract c : ContractRegistry.all()) {
+            String g = c.group();
+            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score()));
+            boolean isSup = c.isSupport() || c.score() < 0;
+
             if (g != null && groupSlots.containsKey(g)) {
-                groupSlots.get(g).byScore[sc] = c;
+                if (isSup) {
+                    groupSlots.get(g).byScore[0] = c;
+                } else {
+                    groupSlots.get(g).byScore[sc] = c;
+                }
             } else {
-                rows.get(sc - 1).fallback.add(c);
+                if (isSup) {
+                    rows.get(3).fallback.add(c);
+                } else {
+                    rows.get(sc - 1).fallback.add(c);
+                }
             }
         }
 
