@@ -40,7 +40,7 @@ public class MenuContractScreen extends Screen {
     }
 
     private static final String[] ALIGN_GROUPS =
-            {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked"};
+            {"flesh", "fatigue", "regen", "hunger", "wear", "adapt", "suppress", "naked", "elite", "tough", "daytime", "nighttime"};
 
     private static final String[] TABS = {"全部", "危机", "支援"};
 
