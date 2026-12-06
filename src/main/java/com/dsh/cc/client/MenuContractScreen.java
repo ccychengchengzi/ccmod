@@ -320,7 +320,8 @@ public class MenuContractScreen extends Screen {
             int col = 0;
             for (Slot slot : slots) {
                 Contract c = slot.byScore[row.tier];
-                if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
+                if (c == null) continue;
+                drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
                 col++;
             }
             for (Contract c : row.fallback) {
