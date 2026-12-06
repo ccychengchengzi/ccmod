@@ -125,7 +125,7 @@ public final class ContractRegistry {
         add("night2", "入夜 II",      2, Effect.NIGHT, 0.75, "nighttime");
         add("night3", "永夜",         3, Effect.NIGHT, 1.00, "nighttime");
         add("fog",    "迷雾",        1, Effect.FOG, 32.00, "sight");
-        add("dark",   "黑暗",        2, Effect.DARK, 24.00, "sight");
+        add("dark",   "黑暗",        2, Effect.DARK, 16.00, "sight");
         add("ore",    "贫瘠",        2, Effect.ORE, 0.50, null);
         add("noenc",  "禁附",        2, Effect.NO_ENCHANT, 1.00, null);
         add("seal",   "封印",        3, Effect.SEAL, 1.00, null);
