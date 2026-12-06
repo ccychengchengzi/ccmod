@@ -1,18 +1,14 @@
 package com.dsh.cc.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 
-import java.lang.reflect.Constructor;
-
 /**
- * 打开原版「创建新世界」界面（预填世界名/种子）。
+ * 打开原版「创建新世界」界面。
  *
- * 1.20.4 的做法：
- *   用反射调用 CreateWorldScreen 的静态工厂（create / createFromExisting），
- *   任何一步失败就退回主菜单并打日志。
+ * 不做任何预填（预填依赖私有字段，风险高），
+ * 只保证能把界面打开。
  */
 public final class WorldLauncher {
 
@@ -22,25 +18,23 @@ public final class WorldLauncher {
 
     public static void create(Minecraft mc) {
         if (mc == null) return;
-        LOG.info("[危机合约] WorldLauncher.create() 开始");
+        LOG.info("[危机合约] WorldLauncher.create() 被调用");
 
-        CreateWorldScreen screen = null;
-
-        // 方案 1：静态工厂
-        screen = tryStaticFactories(mc);
-        LOG.info("[危机合约] 静态工厂结果: {}", screen);
-
-        // 方案 2：直接构造
-        if (screen == null) {
-            screen = tryConstruct(mc);
-            LOG.info("[危机合约] 构造器结果: {}", screen);
-        }
-
+        // 先尝试用反射构造一个干净的 CreateWorldScreen
+        CreateWorldScreen screen = tryConstruct(mc);
         if (screen != null) {
-            fillInputs(screen);
             CreateWorldHook.suppress = true;
             mc.setScreen(screen);
-            LOG.info("[危机合约] 已打开建世界界面");
+            LOG.info("[危机合约] 已打开 CreateWorldScreen（反射构造）");
+            return;
+        }
+
+        // 兜底 1：静态工厂（1.20.4 里可能有）
+        screen = tryStatic(mc);
+        if (screen != null) {
+            CreateWorldHook.suppress = true;
+            mc.setScreen(screen);
+            LOG.info("[危机合约] 已打开 CreateWorldScreen（静态工厂）");
             return;
         }
 
@@ -51,69 +45,19 @@ public final class WorldLauncher {
         }
     }
 
-    // ======================= 方案 1 =======================
-
-    private static CreateWorldScreen tryStaticFactories(Minecraft mc) {
-        Class<CreateWorldScreen> cls = CreateWorldScreen.class;
-        for (var m : cls.getDeclaredMethods()) {
-            if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-            if (!cls.isAssignableFrom(m.getReturnType())) continue;
-
-            Class<?>[] pts = m.getParameterTypes();
-            Object[] args = new Object[pts.length];
-            boolean ok = true;
-            for (int i = 0; i < pts.length; i++) {
-                if (pts[i] == Minecraft.class) {
-                    args[i] = mc;
-                } else if (pts[i].isAssignableFrom(Screen.class) || pts[i] == Screen.class) {
-                    args[i] = null;
-                } else if (pts[i] == java.nio.file.Path.class) {
-                    args[i] = null;
-                } else {
-                    ok = false;
-                    break;
-                }
-            }
-            if (!ok) continue;
-
-            try {
-                m.setAccessible(true);
-                Object r = m.invoke(null, args);
-                LOG.info("[危机合约] 静态方法 {} 成功 -> {}", m.getName(), r);
-                if (r instanceof CreateWorldScreen cws) return cws;
-            } catch (Throwable t) {
-                LOG.warn("[危机合约] 静态方法 {} 失败: {}", m.getName(), t.toString());
-            }
-        }
-        return null;
-    }
-
-    // ======================= 方案 2 =======================
-
+    /** 反射调用无参/少参的构造器 */
     private static CreateWorldScreen tryConstruct(Minecraft mc) {
         Class<CreateWorldScreen> cls = CreateWorldScreen.class;
-        for (Constructor<?> ctor : cls.getDeclaredConstructors()) {
+        for (var ctor : cls.getDeclaredConstructors()) {
             Class<?>[] pts = ctor.getParameterTypes();
             Object[] args = new Object[pts.length];
             boolean ok = true;
             for (int i = 0; i < pts.length; i++) {
-                if (pts[i] == Minecraft.class) {
-                    args[i] = mc;
-                } else if (pts[i] == Screen.class || pts[i].isAssignableFrom(TitleScreen.class)) {
-                    args[i] = null;
-                } else if (pts[i] == java.nio.file.Path.class) {
-                    args[i] = null;
-                } else if (pts[i] == java.util.Optional.class) {
-                    args[i] = java.util.Optional.empty();
-                } else if (pts[i] == java.util.OptionalLong.class) {
-                    args[i] = java.util.OptionalLong.empty();
-                } else {
-                    ok = false;
-                    break;
-                }
+                Object v = defaultValue(pts[i], mc);
+                if (v == NOTHING) { ok = false; break; }
+                args[i] = v;
             }
             if (!ok) continue;
-
             try {
                 ctor.setAccessible(true);
                 Object r = ctor.newInstance(args);
@@ -126,27 +70,42 @@ public final class WorldLauncher {
         return null;
     }
 
-    // ======================= 预填 =======================
+    /** 反射调用静态工厂 */
+    private static CreateWorldScreen tryStatic(Minecraft mc) {
+        Class<CreateWorldScreen> cls = CreateWorldScreen.class;
+        for (var m : cls.getDeclaredMethods()) {
+            if (!java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
+            if (!cls.isAssignableFrom(m.getReturnType())) continue;
 
-    private static void fillInputs(CreateWorldScreen screen) {
-        try {
-            String wantName = com.dsh.cc.WorldOptions.worldName;
-            String wantSeed = com.dsh.cc.WorldOptions.seed;
-
-            for (var f : CreateWorldScreen.class.getDeclaredFields()) {
-                if (f.getType() != net.minecraft.client.gui.components.EditBox.class) continue;
-                f.setAccessible(true);
-                Object v = f.get(screen);
-                if (!(v instanceof net.minecraft.client.gui.components.EditBox box)) continue;
-
-                String n = f.getName().toLowerCase();
-                if (n.contains("name") && wantName != null && !wantName.isEmpty()) {
-                    box.setValue(wantName);
-                } else if (n.contains("seed") && wantSeed != null) {
-                    box.setValue(wantSeed);
-                }
+            Class<?>[] pts = m.getParameterTypes();
+            Object[] args = new Object[pts.length];
+            boolean ok = true;
+            for (int i = 0; i < pts.length; i++) {
+                Object v = defaultValue(pts[i], mc);
+                if (v == NOTHING) { ok = false; break; }
+                args[i] = v;
             }
-        } catch (Throwable ignored) {
+            if (!ok) continue;
+            try {
+                m.setAccessible(true);
+                Object r = m.invoke(null, args);
+                LOG.info("[危机合约] 静态方法 {} 结果: {}", m.getName(), r);
+                if (r instanceof CreateWorldScreen cws) return cws;
+            } catch (Throwable t) {
+                LOG.warn("[危机合约] 静态方法 {} 失败: {}", m.getName(), t.toString());
+            }
         }
+        return null;
+    }
+
+    private static final Object NOTHING = new Object();
+
+    private static Object defaultValue(Class<?> t, Minecraft mc) {
+        if (t == Minecraft.class) return mc;
+        if (t == java.nio.file.Path.class) return null;
+        if (t == java.util.Optional.class) return java.util.Optional.empty();
+        if (t == java.util.OptionalLong.class) return java.util.OptionalLong.empty();
+        if (!t.isPrimitive()) return null;   // 任意引用类型传 null
+        return NOTHING;                       // 基本类型不处理
     }
 }
