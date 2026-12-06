@@ -36,8 +36,10 @@ public final class PlayerEvents {
         Player p = event.getEntity();
         if (p.level().isClientSide()) return;
 
-        // 先记录合约（但不生效），发育期结束再应用
+        // 先开发育期（此时 active 还不为 true，apply 不会生效）
         if (PendingContracts.has()) {
+            GracePeriod.start(p);
+
             RunManager.clear(p);
             for (String id : PendingContracts.get()) {
                 RunManager.select(p, id);
@@ -47,7 +49,10 @@ public final class PlayerEvents {
             PendingContracts.clear();
 
             p.sendSystemMessage(Component.literal(
-                    "§6[危机合约] 已应用 " + run.ids.size() + " 条合约，风险分 " + run.score()));
+                    "\u00a7e[\u5371\u673a\u5408\u7ea6] \u5df2\u8bb0\u5f55 " + run.ids.size()
+                            + " \u6761\u5408\u7ea6\uff0c\u53d1\u80b2\u671f "
+                            + GracePeriod.GRACE_SECONDS + " \u79d2\u540e\u751f\u6548"));
+            return;   // 发育期内不 reapply
         }
 
         RunManager.reapply(p);
