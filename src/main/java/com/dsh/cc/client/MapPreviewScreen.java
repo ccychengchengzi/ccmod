@@ -146,8 +146,8 @@ public class MapPreviewScreen extends Screen {
         long seedVal = seedHash();
         for (int cy = 0; cy < CHUNKS; cy++) {
             for (int cx = 0; cx < CHUNKS; cx++) {
-                int h = chunkHeight(seedVal, cx - CHUNKS / 2, cy - CHUNKS / 2);
-                int color = heightColor(h);
+                int hh = chunkHeight(seedVal, cx - CHUNKS / 2, cy - CHUNKS / 2);
+                int color = heightColor(hh);
                 g.fill(ox + cx * cell, oy + cy * cell,
                         ox + (cx + 1) * cell, oy + (cy + 1) * cell, color);
             }
