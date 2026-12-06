@@ -82,14 +82,6 @@ public final class ContingencyContract {
                 LOG.warn("[危机合约] create-world hook unavailable: {}", t.toString());
             }
 
-            // 创建世界界面：只留「创建」按钮并居中
-            try {
-                Class<?> lay = Class.forName("com.dsh.cc.client.CreateWorldLayout");
-                NeoForge.EVENT_BUS.register(lay);
-                LOG.info("[危机合约] create-world layout registered");
-            } catch (Throwable t) {
-                LOG.warn("[危机合约] create-world layout unavailable: {}", t.toString());
-            }
 
         }
 
