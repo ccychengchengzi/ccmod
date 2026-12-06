@@ -61,6 +61,15 @@ public final class ContingencyContract {
                 LOG.warn("[危机合约] client commands unavailable: {}", t.toString());
             }
 
+            // 迷雾/黑暗：客户端渲染距离
+            try {
+                Class<?> rd = Class.forName("com.dsh.cc.client.RenderDistanceCtl");
+                NeoForge.EVENT_BUS.register(rd);
+                LOG.info("[危机合约] render distance control registered");
+            } catch (Throwable t) {
+                LOG.warn("[危机合约] render distance unavailable: {}", t.toString());
+            }
+
             // 在「创建新世界」界面加「合约」按钮
             try {
                 Class<?> hook = Class.forName("com.dsh.cc.client.CreateWorldHook");
