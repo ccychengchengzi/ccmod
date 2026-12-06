@@ -23,6 +23,7 @@ public final class ContingencyContract {
 
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onLogin);
+        NeoForge.EVENT_BUS.addListener(PlayerEvents::onLogout);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onRespawn);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onClone);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHurt);
