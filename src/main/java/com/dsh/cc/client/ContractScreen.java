@@ -291,10 +291,11 @@ public class ContractScreen extends Screen {
             // 1) 对齐槽位：空槽不占位
             for (Slot slot : slots) {
                 Contract sc = slot.byScore[row.tier];
-                if (sc == null) continue;
-                int x = baseX + col * perCard;
-                drawCard(g, font, run, sc, x, y, mx, my, ri, col);
-                col++;
+                if (sc != null) {
+                    int x = baseX + col * perCard;
+                    drawCard(g, font, run, sc, x, y, mx, my, ri, col);
+                }
+                col++;   // 空槽也占列
             }
             // 2) 该行的单档词条
             for (Contract c : row.fallback) {
