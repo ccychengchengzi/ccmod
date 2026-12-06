@@ -36,13 +36,13 @@ public final class ContractRegistry {
         // --- E 规则 ---
         HARDCORE,
         // --- S 支援 ---
-        SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE
+        SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY
     }
 
     public record Contract(String id, String name, int score, Effect effect, double value, String group) {
         public boolean isSupport() {
             return switch (effect) {
-                case SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE -> true;
+                case SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY -> true;
                 default -> false;
             };
         }
@@ -61,7 +61,8 @@ public final class ContractRegistry {
         add("flesh3", "血肉之躯 III",3, Effect.FLESH, 0.40, "flesh");
 
         add("blunt",  "钝刃",        2, Effect.BLUNT, 0.70, null);
-        add("vuln",   "破甲",        2, Effect.VULNERABLE, 1.30, null);
+        add("vuln1",  "破甲 I",      1, Effect.VULNERABLE, 1.10, "vuln");
+        add("vuln2",  "破甲 II",     2, Effect.VULNERABLE, 1.30, "vuln");
         add("slow",   "迟缓",        1, Effect.SLOW, 0.75, null);
 
         add("mine1",  "疲劳 I",      1, Effect.MINE, 0.80, "fatigue");
@@ -92,11 +93,15 @@ public final class ContractRegistry {
         add("sup3", "压制 III",      3, Effect.SUPPRESS, 0.40, "suppress");
 
         // ================= B 敌人强化 =================
-        add("ehp",    "精锐",        1, Effect.ENEMY_HP, 1.50, null);
-        add("earmor", "重甲",        2, Effect.ENEMY_ARMOR, 8.00, null);
+        add("ehp1",  "精锐 I",       1, Effect.ENEMY_HP, 1.50, "ehp");
+        add("ehp2",  "精锐 II",      2, Effect.ENEMY_HP, 2.00, "ehp");
+        add("ehp3",  "精锐 III",     3, Effect.ENEMY_HP, 3.00, "ehp");
+        add("earmor1","重甲 I",      1, Effect.ENEMY_ARMOR, 4.00, "earmor");
+        add("earmor2","重甲 II",     2, Effect.ENEMY_ARMOR, 8.00, "earmor");
         add("eatk",   "狂暴",        2, Effect.ENEMY_ATK, 1.50, null);
         add("espd",   "疾行",        2, Effect.ENEMY_SPD, 1.30, null);
-        add("swarm",  "增殖",        3, Effect.SWARM, 1.50, null);
+        add("swarm1", "增殖 I",      1, Effect.SWARM, 1.15, "swarm");
+        add("swarm3", "增殖 III",    3, Effect.SWARM, 1.50, "swarm");
         add("highp",  "高压",        2, Effect.HIGH_PRESSURE, 1.00, null);
         add("hunter", "猎手",        1, Effect.HUNTER, 1.50, null);
         add("elite1", "精英 I",      1, Effect.ELITE, 0.05, "elite");
@@ -115,12 +120,12 @@ public final class ContractRegistry {
 
         // ================= C 环境与进程 =================
         // 永夜四档：-3(白天+50%) / 1(夜晚+50%) / 2(夜晚+75%) / 3(永夜)
-        add("dayhelp", "白日",       -3, Effect.NIGHT, -0.50, "daytime");
+
         add("night1", "入夜 I",       1, Effect.NIGHT, 0.50, "nighttime");
         add("night2", "入夜 II",      2, Effect.NIGHT, 0.75, "nighttime");
         add("night3", "永夜",         3, Effect.NIGHT, 1.00, "nighttime");
-        add("fog",    "迷雾",        1, Effect.FOG, 8.00, "sight");
-        add("dark",   "黑暗",        2, Effect.DARK, 1.00, "sight");
+        add("fog",    "迷雾",        1, Effect.FOG, 32.00, "sight");
+        add("dark",   "黑暗",        2, Effect.DARK, 24.00, "sight");
         add("ore",    "贫瘠",        2, Effect.ORE, 0.50, null);
         add("noenc",  "禁附",        2, Effect.NO_ENCHANT, 1.00, null);
         add("seal",   "封印",        3, Effect.SEAL, 1.00, null);
@@ -139,6 +144,7 @@ public final class ContractRegistry {
         add("supnight","侦察支援",  -1, Effect.SUP_NIGHTVISION, 1, "sight");
         add("suptorch","应急储备",  -2, Effect.SUP_TORCH, 32, null);
         add("suprevive","返魂之约", -3, Effect.SUP_REVIVE, 1, "immortal");
+        add("dayhelp", "白日",       -3, Effect.SUP_DAY, 1, null);
     }
 
     private static void add(String id, String name, int score, Effect effect, double value, String group) {
