@@ -40,7 +40,7 @@ public final class ContractCommand {
                 .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
                 .then(Commands.literal("debug").executes(ctx -> debug(ctx.getSource())))
                 .then(Commands.literal("clear").executes(ctx -> {
-                    RunManager.clear(ctx.getSource().getPlayerOrException());
+                    RunManager.hardReset(ctx.getSource().getPlayerOrException());
                     ctx.getSource().sendSuccess(() -> Component.literal("§a合约已清空"), false);
                     return 1;
                 }))
