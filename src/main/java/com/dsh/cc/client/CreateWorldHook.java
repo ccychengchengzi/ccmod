@@ -6,8 +6,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 /**
- * 点「创建新世界」时：如果还没选过合约，就换成合约界面；
- * 如果已经选过了，就放行原版建世界界面。
+ * 点「创建新世界」→ 弹出合约界面。
+ *
+ * 但「开始行动」返回主菜单后，玩家会再点一次「创建新世界」，
+ * 这时必须放行（否则死循环）。
  */
 public final class CreateWorldHook {
 
@@ -16,15 +18,12 @@ public final class CreateWorldHook {
     /** 被程序主动打开时置 true，完全跳过 */
     public static boolean suppress = false;
 
-    /** 是否已经选过合约（选过一次就不再拦截） */
-    private static boolean hasInvokedOnce = false;
+    /** 「开始行动」后置 true：下一次 CreateWorldScreen 放行 */
+    private static boolean passNext = false;
 
-    public static void markInvoked() {
-        hasInvokedOnce = true;
-    }
-
-    public static void resetInvoked() {
-        hasInvokedOnce = false;
+    /** 由 ActionChoiceScreen 在回主菜单前调用 */
+    public static void allowNext() {
+        passNext = true;
     }
 
     @SubscribeEvent
@@ -32,32 +31,29 @@ public final class CreateWorldHook {
         Screen screen = event.getScreen();
         if (!screen.getClass().getSimpleName().equals("CreateWorldScreen")) return;
 
-        // 放行
         if (suppress) {
             suppress = false;
             return;
         }
 
-        // 已经选过合约 → 放行，让玩家正常建世界
-        if (hasInvokedOnce) {
-            com.dsh.cc.ContingencyContract.LOG.info("[危机合约] 已选过合约，放行 CreateWorldScreen");
+        // 「开始行动」之后第一次打开 → 放行
+        if (passNext) {
+            passNext = false;
+            com.dsh.cc.ContingencyContract.LOG.info("[危机合约] 放行 CreateWorldScreen（开始行动后）");
             return;
         }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
 
-        com.dsh.cc.ContingencyContract.LOG.info("[危机合约] 首次创建，替换为合约界面");
+        com.dsh.cc.ContingencyContract.LOG.info("[危机合约] 拦截 CreateWorldScreen，弹出合约界面");
 
         mc.execute(() -> {
             try {
                 if (mc.screen == screen) {
                     mc.setScreen(new MenuContractScreen(
                             new net.minecraft.client.gui.screens.TitleScreen(),
-                            ids -> {
-                                com.dsh.cc.PendingContracts.set(ids);
-                                markInvoked();
-                            }));
+                            ids -> com.dsh.cc.PendingContracts.set(ids)));
                 }
             } catch (Throwable t) {
                 com.dsh.cc.ContingencyContract.LOG.warn("[危机合约] 替换失败: {}", t.toString());
