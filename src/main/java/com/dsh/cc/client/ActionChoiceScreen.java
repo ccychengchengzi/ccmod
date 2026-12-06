@@ -92,7 +92,7 @@ public class ActionChoiceScreen extends Screen {
             // 标记：已选过合约，下次点「创建新世界」不再拦截
             try {
                 Class<?> hook = Class.forName("com.dsh.cc.client.CreateWorldHook");
-                hook.getMethod("markInvoked").invoke(null);
+                hook.getMethod("allowNext").invoke(null);
             } catch (Throwable ignored) {
             }
             // 回主菜单
