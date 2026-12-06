@@ -75,7 +75,7 @@ public final class GracePeriod {
         long now = p.level().getGameTime();
         if (now < end) {
             long left = end - now;
-            if (left % 400 == 0) {
+            if (left % 200 == 0) {
                 p.displayClientMessage(net.minecraft.network.chat.Component.literal(
                         "\u00a7e[\u53d1\u80b2\u671f] \u5269\u4f59 " + (left / 20) + " \u79d2"), true);
             }
