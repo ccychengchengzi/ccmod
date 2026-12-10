@@ -185,9 +185,13 @@ public final class PlayerEvents {
         TickEvents.markHurt(mob);
 
         // 伤害统计（结算界面排名用）
-        if (event.getSource().getEntity() instanceof Player damager) {
+        if (event.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer damager) {
             RunStats.addDamage(RunManager.worldKey(damager), damager.getUUID(),
                     damager.getGameProfile().getName(), event.getAmount());
+        } else if (event.getSource().getEntity() instanceof Player damager2) {
+            // 兜底：非 ServerPlayer 时用显示名
+            RunStats.addDamage(RunManager.worldKey(damager2), damager2.getUUID(),
+                    damager2.getName().getString(), event.getAmount());
         }
     }
 
@@ -313,7 +317,7 @@ public final class PlayerEvents {
                     StringBuilder fb = new StringBuilder();
                     for (var e : RunStats.ranked(RunManager.worldKey(killer))) {
                         if (fb.length() > 0) fb.append(';');
-                        fb.append(e.uuid).append(',').append(e.name.replace(",", " "))
+                        fb.append(e.uuid).append(',').append(e.name.replace(",", " ").replace(";", " ").replace("|", " "))
                           .append(',').append(Math.round(e.damage)).append(',').append(e.deaths);
                     }
                     killer.sendSystemMessage(Component.literal(
