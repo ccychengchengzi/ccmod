@@ -127,6 +127,45 @@ public final class PlayerEvents {
         }
     }
 
+    /** 乏力：每 N 次攻击武器脱手 + 掉 10% 耐久 */
+    @SubscribeEvent
+    public static void onFatigueAttack(LivingHurtEvent event) {
+        if (!(event.getSource().getEntity() instanceof net.minecraft.server.level.ServerPlayer sp)) return;
+        if (sp.level().isClientSide()) return;
+        if (!RunManager.has(sp, Effect.FATIGUE_WEAPON)) return;
+
+        var c = RunManager.firstOf(sp, Effect.FATIGUE_WEAPON);
+        if (c == null) return;
+        int need = (int) c.value();                 // 3
+        if (need <= 0) return;
+
+        // 每 N 次攻击处触发
+        var data = sp.getPersistentData();
+        int n = data.getInt("cc_fatigue_n") + 1;
+        if (n < need) { data.putInt("cc_fatigue_n", n); return; }
+        data.putInt("cc_fatigue_n", 0);
+
+        ItemStack held = sp.getMainHandItem();
+        if (held.isEmpty()) return;
+
+        // 掉 10% 耐久
+        if (held.isDamageableItem()) {
+            int dmg = Math.max(1, held.getMaxDamage() / 10);
+            int nd = held.getDamageValue() + dmg;
+            if (nd >= held.getMaxDamage()) held.shrink(1);
+            else held.setDamageValue(nd);
+        }
+
+        // 武器脱手
+        if (!held.isEmpty()) {
+            var drop = held.copy();
+            held.shrink(1);
+            sp.drop(drop, true, false);
+            sp.displayClientMessage(Component.literal("\u00a7c[\u4e4f\u529b] \u6b66\u5668\u8131\u624b\u4e86\uff01"), true);
+        }
+    }
+
+
     /** 记录怪物被玩家打的时间（充血用） */
     @SubscribeEvent
     public static void onMobHurt(LivingHurtEvent event) {
