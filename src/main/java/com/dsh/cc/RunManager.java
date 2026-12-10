@@ -137,6 +137,7 @@ public final class RunManager {
             case SUP_GEAR -> grantGear(p);
             case SUP_TORCH -> grantTorch(p, c);
             case SUP_NIGHTVISION -> grantNightVision(p);
+            case ADV_PLAYER -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
             default -> { }
         }
         if (c.effect() == Effect.FLESH) {
@@ -150,6 +151,7 @@ public final class RunManager {
             case FLESH -> removeMod(p, Attributes.MAX_HEALTH, c);
             case BLUNT -> removeMod(p, Attributes.ATTACK_DAMAGE, c);
             case SLOW -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
+            case ADV_PLAYER -> removeMod(p, Attributes.MAX_HEALTH, c);
             default -> { }
         }
         clearMobEffects(p);
