@@ -13,19 +13,15 @@ import java.util.List;
 /**
  * 监听服务端结算信号，打开结算画面。
  *
- * 服务端在末影龙死亡时发送：
- *   [隐藏] CCRESULT:<score>:<deaths>:<id1,id2,...>
+ * 服务端发送：CCRESULT:<score>:<id1,id2,...>
+ * 参战者与伤害数据由客户端从同步进来的玩家信息里读取。
  */
 public final class ResultPainter {
-
-    private static final String TAG = "\u00a7zCCRESULT:";
-    private static final String TAG2 = "CCRESULT:";
 
     private static String pending = null;
 
     private ResultPainter() {}
 
-    /** 拦截聊天消息 */
     @SubscribeEvent
     public static void onChat(ClientChatReceivedEvent event) {
         String raw;
@@ -36,17 +32,16 @@ public final class ResultPainter {
         }
         if (raw == null) return;
 
-        int idx = raw.indexOf(TAG2);
+        int idx = raw.indexOf("CCRESULT:");
         if (idx < 0) return;
 
-        pending = raw.substring(idx + TAG2.length());
+        pending = raw.substring(idx + "CCRESULT:".length());
         try {
-            event.setCanceled(true);   // 不显示给玩家
+            event.setCanceled(true);   // 不显示在聊天栏
         } catch (Throwable ignored) {
         }
     }
 
-    /** 下一 tick 打开界面 */
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         if (pending == null) return;
@@ -57,11 +52,11 @@ public final class ResultPainter {
         if (mc == null || mc.player == null) return;
 
         try {
-            // score:deaths:id1,id2,...
-            String[] parts = payload.split(":", 3);
+            // 格式: score|id1,id2,...|uuid,name,dmg,deaths;...
+            String[] parts = payload.split("\\|", -1);
             int score = parts.length > 0 ? safeInt(parts[0]) : 0;
-            int deaths = parts.length > 1 ? safeInt(parts[1]) : 0;
-            String ids = parts.length > 2 ? parts[2] : "";
+            String ids = parts.length > 1 ? parts[1] : "";
+            String fighters = parts.length > 2 ? parts[2] : "";
 
             List<Contract> list = new ArrayList<>();
             if (!ids.isBlank()) {
@@ -71,13 +66,47 @@ public final class ResultPainter {
                 }
             }
 
-            mc.setScreen(new ResultScreen(list)
-                    .withMembers(1, 1)
-                    .withStage(score / 10));
+            RunStatsClient.parseAndSet(fighters);
+
+            ResultScreen rs = new ResultScreen(list)
+                    .withFighters(RunStatsClient.get())
+                    .withStage(Math.max(1, score / 10));
+            mc.setScreen(rs);
+
         } catch (Throwable t) {
             com.dsh.cc.ContingencyContract.LOG.warn(
                     "[\u5371\u673a\u5408\u7ea6] \u7ed3\u7b97\u754c\u9762\u6253\u5f00\u5931\u8d25: {}", t.toString());
         }
+    }
+
+    /** 从在线玩家列表 + 本地统计收集参战者 */
+    public static List<ResultScreen.Fighter> collectFighters(Minecraft mc) {
+        List<ResultScreen.Fighter> out = new ArrayList<>();
+        try {
+            var stats = com.dsh.cc.RunStatsClient.get();
+            if (stats != null && !stats.isEmpty()) {
+                out.addAll(stats);
+                return out;
+            }
+        } catch (Throwable ignored) {
+        }
+
+        // 兜底：把在线玩家当参战者（伤害 0）
+        try {
+            if (mc.getConnection() != null) {
+                for (var info : mc.getConnection().getOnlinePlayers()) {
+                    out.add(new ResultScreen.Fighter(
+                            info.getProfile().getId(),
+                            info.getProfile().getName(), 0f, 0));
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (out.isEmpty() && mc.player != null) {
+            out.add(new ResultScreen.Fighter(mc.player.getUUID(),
+                    mc.player.getGameProfile().getName(), 0f, 0));
+        }
+        return out;
     }
 
     private static int safeInt(String s) {
