@@ -36,6 +36,12 @@ public final class PlayerEvents {
         Player p = event.getEntity();
         if (p.level().isClientSide()) return;
 
+        // 登记到名册（结算界面用）
+        if (p instanceof net.minecraft.server.level.ServerPlayer sp0) {
+            RunStats.register(RunManager.worldKey(p), p.getUUID(),
+                    sp0.getGameProfile().getName());
+        }
+
         // 先开发育期（此时 active 还不为 true，apply 不会生效）
         if (PendingContracts.has()) {
             GracePeriod.start(p);
@@ -177,6 +183,12 @@ public final class PlayerEvents {
         if (mob.level().isClientSide()) return;
         if (event.getAmount() <= 0) return;
         TickEvents.markHurt(mob);
+
+        // 伤害统计（结算界面排名用）
+        if (event.getSource().getEntity() instanceof Player damager) {
+            RunStats.addDamage(RunManager.worldKey(damager), damager.getUUID(),
+                    damager.getGameProfile().getName(), event.getAmount());
+        }
     }
 
     /** 禁疗 */
@@ -259,6 +271,10 @@ public final class PlayerEvents {
             }
 
             run.deaths++;
+            if (player instanceof net.minecraft.server.level.ServerPlayer spd) {
+                RunStats.addDeath(RunManager.worldKey(player), player.getUUID(),
+                        spd.getGameProfile().getName());
+            }
 
             // 极限模式：一命结束 → 转旁观
             if (RunManager.has(player, Effect.HARDCORE) && run.active && !player.level().isClientSide()) {
@@ -293,10 +309,16 @@ public final class PlayerEvents {
                             "\u00a76[\u5371\u673a\u5408\u7ea6] \u884c\u52a8\u5b8c\u6210\uff01\u98ce\u9669\u5206 " + run.score()
                                     + "\u3000\u6b7b\u4ea1 " + run.deaths + " \u6b21"));
 
-                    // 结算信号：用带特殊前缀的聊天消息，客户端拦截后打开结算界面
+                    // 结算信号：score|id1,id2,...|uuid,name,dmg,deaths;...
+                    StringBuilder fb = new StringBuilder();
+                    for (var e : RunStats.ranked(RunManager.worldKey(killer))) {
+                        if (fb.length() > 0) fb.append(';');
+                        fb.append(e.uuid).append(',').append(e.name.replace(",", " "))
+                          .append(',').append(Math.round(e.damage)).append(',').append(e.deaths);
+                    }
                     killer.sendSystemMessage(Component.literal(
-                            "\u00a7zCCRESULT:" + run.score() + ":" + run.deaths
-                                    + ":" + String.join(",", run.ids)));
+                            "CCRESULT:" + run.score() + "|"
+                                    + String.join(",", run.ids) + "|" + fb));
                 }
             }
         }
