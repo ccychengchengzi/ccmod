@@ -50,6 +50,7 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(ExtendedEvents::onShieldHurt);
         NeoForge.EVENT_BUS.addListener(ExtendedEvents::onDragonDeath);
         NeoForge.EVENT_BUS.addListener(ExtendedEvents::onWitherTick);
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onPendingTick);
 
 
 
