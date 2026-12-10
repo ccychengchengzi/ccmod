@@ -51,6 +51,9 @@ public class ContractScreen extends Screen {
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
 
+    /** 进阶词条（0 分，显示在 2 分行末尾） */
+    private final List<Contract> advContracts = new ArrayList<>();
+
     private float scrollX = 0f;      // 三行共用的横向滚动
     private int contentWidth = 0;
 
@@ -108,6 +111,11 @@ public class ContractScreen extends Screen {
             String g = c.group();
             int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
             boolean isSup = c.isSupport() || c.score() < 0;
+
+            if (isExt(c.effect())) {
+                advContracts.add(c);
+                continue;
+            }
 
             if (g != null && groupSlots.containsKey(g)) {
                 if (isSup) {
@@ -306,6 +314,22 @@ public class ContractScreen extends Screen {
                 drawCard(g, font, run, c, x, y, mx, my, ri, col);
                 col++;
             }
+
+            // 3) 2 分行末尾：||| + 紫色徽章 + 进阶词条
+            if (ri == 1 && !advContracts.isEmpty()) {
+                int sepX = baseX + col * perCard;
+                g.drawString(font, "|||", sepX + 2, y + GuiTheme.CARD_H / 2 - 4, 0xFF9B7BD4, false);
+                col++;
+
+                g.blit(GuiTheme.DIAMOND_PURPLE, sepX + 18, y + 14, 0, 0, 16, 16, 16, 16);
+                col++;
+
+                for (Contract ac : advContracts) {
+                    int x = baseX + col * perCard;
+                    drawCard(g, font, run, ac, x, y, mx, my, ri, col);
+                    col++;
+                }
+            }
         }
 
         // 悬停提示
@@ -327,7 +351,17 @@ public class ContractScreen extends Screen {
             return slots.get(col).byScore[row.tier];
         }
         int idx = col - slots.size();
-        return idx >= 0 && idx < row.fallback.size() ? row.fallback.get(idx) : null;
+        if (idx < 0) return null;
+
+        // 2 分行末尾：||| + 徽章 各占 1 格
+        if (ri == 1 && !advContracts.isEmpty()) {
+            if (idx < 2) return null;
+            idx -= 2;
+            if (idx < advContracts.size()) return advContracts.get(idx);
+            idx -= advContracts.size();
+        }
+
+        return idx < row.fallback.size() ? row.fallback.get(idx) : null;
     }
 
     private void drawCard(GuiGraphics g, net.minecraft.client.gui.Font font, RunManager.Run run,
@@ -362,6 +396,7 @@ public class ContractScreen extends Screen {
         int color = selected ? 0xFFFFD39A
                 : locked ? GuiTheme.C_TEXT_DIM
                 : c.isSupport() ? 0xFFB9F0D5
+                : isExt(c.effect()) ? 0xFFFF6B6B
                 : GuiTheme.C_TEXT;
         int nx = x + (GuiTheme.CARD_W - font.width(name)) / 2;
         g.drawString(font, name, nx, y + GuiTheme.CARD_H - 13, color, false);
@@ -569,6 +604,14 @@ public class ContractScreen extends Screen {
     }
     // ======================= 工具 =======================
 
+    /** ||| 右侧的扩展词条（含进阶） */
+    static boolean isExt(ContractRegistry.Effect e) {
+        return switch (e) {
+            case ADV_HP_ATK, ADV_PLAYER, WEAK_BAG, SMALL_ZOMBIE,
+                 SNIPER, FATIGUE_WEAPON, DRAGON_REVIVE, SHIELD -> true;
+            default -> false;
+        };
+    }
     static boolean inRect(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -609,10 +652,20 @@ public class ContractScreen extends Screen {
                     : c.value() >= 1.0
                     ? "世界时间永久锁定为夜晚"
                     : "夜晚时间延长 " + Math.round(c.value() * 100) + "%（怪物更多）";
-            case FOG -> "视野半径压缩至 " + (int) c.value() + " 格";
+            case FOG -> "视野雾距离压缩至 " + (int) c.value() + " 格";
             case ORE -> "矿物掉落数量减半";
             case NO_ENCHANT -> "禁止使用附魔台与铁砧";
             case DRAGON_HP -> "末影龙生命值提升 " + Math.round((c.value() - 1) * 100) + "%";
+            case DRAGON_CRYSTAL -> "末影龙回血速度翻倍";
+            case ADV_HP_ATK -> "所有敌人生命值 +100%，攻击力 +100%";
+            case ADV_PLAYER -> "我方最大生命值 -50%，敌方移动速度 +10%";
+            case WEAK_BAG -> "背包可用格子减少 " + (int) c.value() + " 行";
+            case SMALL_ZOMBIE -> "所有僵尸变为小僵尸，攻击力 +50%";
+            case SNIPER -> "骷髅每次射击额外射出 2 根箭";
+            case FATIGUE_WEAPON -> "每 " + (int) c.value() + " 次攻击后武器脱手并损失 10% 耐久";
+            case DRAGON_REVIVE -> "末影龙首次被击败后复活并召唤凋零（凋零 -70% 生命且每秒 -5 生命）";
+            case SHIELD -> "敌方生物获得 " + (int) c.value() + " 层护盾，每层减伤 "
+                    + Math.round((c.value() >= 10 ? 80 : 90)) + "%，受击减 1 层";
             case SUPPRESS -> "敌方攻击间隔 -" + Math.round(c.value() * 100) + "%";
             case ADAPT -> "敌人每次受伤后对该类伤害抗性 +5%，上限 " + Math.round(c.value() * 100) + "%";
             case DURABILITY -> "工具/武器耐久消耗 ×" + String.format("%.1f", c.value());
@@ -623,9 +676,8 @@ public class ContractScreen extends Screen {
                     : "敌人 14 秒未受伤后，每秒回复 5% 生命";
             case ANGER -> "所有中立与友方生物转为敌对";
             case BREAK_BLOCK -> "敌人可破坏阻挡路径的方块";
-            case DARK -> "视野半径压缩至 " + (int) c.value() + " 格";
+            case DARK -> "视野雾距离压缩至 " + (int) c.value() + " 格";
             case SEAL -> "进入下界后每 60 秒封印一格物品";
-            case DRAGON_CRYSTAL -> "末地水晶数量翻倍且会重生";
             case DRAGON_ADDS -> "末影龙附带小怪增援";
             case HARDCORE -> "一命通关，死亡即行动失败";
             case SUP_FOOD -> "开局获得 " + (int) c.value() + " 个面包";
