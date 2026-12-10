@@ -19,6 +19,30 @@ public final class ClientCommands {
     public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
         d.register(Commands.literal("ccui").executes(ctx -> openUi()));
+        d.register(Commands.literal("ccresult").executes(ctx -> openResult()));
+    }
+
+    /** /ccresult —— 预览结算画面 */
+    private static int openResult() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null) return 0;
+
+        java.util.List<com.dsh.cc.ContractRegistry.Contract> list = new java.util.ArrayList<>();
+        for (String id : com.dsh.cc.RunManager.get(mc.player).ids) {
+            var c = com.dsh.cc.ContractRegistry.byId(id);
+            if (c != null) list.add(c);
+        }
+        // 没选合约时用假的演示数据
+        if (list.isEmpty()) {
+            for (var c : com.dsh.cc.ContractRegistry.all()) {
+                if (list.size() >= 12) break;
+                list.add(c);
+            }
+        }
+        mc.setScreen(new ResultScreen(list)
+                .withMembers(1, 1)
+                .withStage(com.dsh.cc.RunManager.get(mc.player).score() / 10));
+        return 1;
     }
 
     private static int openUi() {
