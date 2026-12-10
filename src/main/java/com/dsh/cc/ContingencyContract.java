@@ -77,6 +77,15 @@ public final class ContingencyContract {
                 LOG.warn("[危机合约] client commands unavailable: {}", t.toString());
             }
 
+            // 结算画面监听
+            try {
+                Class<?> rp = Class.forName("com.dsh.cc.client.ResultPainter");
+                NeoForge.EVENT_BUS.register(rp);
+                LOG.info("[\u5371\u673a\u5408\u7ea6] result painter registered");
+            } catch (Throwable t) {
+                LOG.warn("[\u5371\u673a\u5408\u7ea6] result painter unavailable: {}", t.toString());
+            }
+
             // 迷雾/黑暗：客户端渲染距离
             try {
                 Class<?> rd = Class.forName("com.dsh.cc.client.RenderDistanceCtl");
