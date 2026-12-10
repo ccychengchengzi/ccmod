@@ -2,15 +2,15 @@ package com.dsh.cc;
 
 import com.dsh.cc.ContractRegistry.Effect;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 /**
- * 环境：夜视支援 / 迷雾提示 / 贫瘠 / 禁附 / 赤裸。全部靠实体 tick + 交互事件驱动。
+ * 环境类效果：夜视支援 / 饥饿 / 赤裸 / 贫瘠 / 禁附。
  */
 public final class EnvironmentEvents {
 
@@ -20,9 +20,11 @@ public final class EnvironmentEvents {
     public static void onPlayerTick(LivingEvent.LivingTickEvent event) {
         if (!(event.getEntity() instanceof Player p)) return;
         if (p.level().isClientSide()) return;
-        if (p.level().getGameTime() % 20 != 0) return;
 
-        // 夜视支援
+        long gt = p.level().getGameTime();
+        if (gt % 20 != 0) return;
+
+        // ---- 侦察支援：永久夜视 ----
         if (RunManager.has(p, Effect.SUP_NIGHTVISION)
                 && !p.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
             p.addEffect(new net.minecraft.world.effect.MobEffectInstance(
@@ -30,80 +32,57 @@ public final class EnvironmentEvents {
                     Integer.MAX_VALUE, 0, false, false));
         }
 
-
-
-        // 饥饿：按倍率额外扣饱食度（1.5x / 1.75x / 2.0x）
-        if (RunManager.has(p, Effect.HUNGER) && p.level().getGameTime() % 40 == 0) {
-            double mult = RunManager.multiplier(p, Effect.HUNGER);
-            var food = p.getFoodData();
-            // 自然消耗是 4 tick 1 点，这里 40 tick 基础算 10 点
-            float extra = (float) ((mult - 1.0) * 1.0);
-            if (extra > 0) {
-                if (food.getSaturationLevel() > extra) {
-                    food.setSaturation(food.getSaturationLevel() - extra);
-                } else {
-                    float rest = extra - food.getSaturationLevel();
-                    food.setSaturation(0f);
-                    if (food.getFoodLevel() > 0) {
-                        food.setFoodLevel((int) Math.max(0, food.getFoodLevel() - Math.ceil(rest)));
-                    }
-                }
-            }
+        // ---- 饥饿：额外的饱食度消耗 ----
+        // 原版每 tick 消耗 exhaustion；这里每 20 tick 补一次额外消耗
+        if (RunManager.has(p, Effect.HUNGER)) {
+            double mult = RunManager.multiplier(p, Effect.HUNGER);   // 1.5 / 1.75 / 2.0
+            float extra = (float) ((mult - 1.0) * 4.0f);             // 每秒最多 4 点
+            if (extra > 0f) p.causeFoodExhaustion(extra);
         }
 
-        // 赤裸：按档位禁止穿对应部位
-        //   I   → 头盔
-        //   II  → 头盔 + 裤子
-        //   III → 全部
-        if (p.level().getGameTime() % 10 == 0) {
-            var naked = RunManager.firstOf(p, Effect.NAKED);
-            if (naked != null) {
-                int lv = (int) naked.value();          // 1 / 2 / 3
-                var armor = p.getInventory().armor;
+        // ---- 赤裸：摧毁对应部位护甲 ----
+        var naked = RunManager.firstOf(p, Effect.NAKED);
+        if (naked != null) {
+            int lv = (int) naked.value();     // 1 / 2 / 3
+            var armor = p.getInventory().armor;
 
-                // armor 索引：0=脚 1=腿 2=胸 3=头
-                for (int i = 0; i < armor.size(); i++) {
-                    boolean forbid = switch (i) {
-                        case 3 -> lv >= 1;   // 头盔
-                        case 1 -> lv >= 2;   // 裤子
-                        case 2 -> lv >= 3;   // 胸甲
-                        case 0 -> lv >= 3;   // 靴子
-                        default -> false;
-                    };
-                    if (!forbid) continue;
+            // armor 索引：0=脚 1=腿 2=胸 3=头
+            for (int i = 0; i < armor.size(); i++) {
+                boolean forbid = switch (i) {
+                    case 3 -> lv >= 1;    // 头盔
+                    case 1 -> lv >= 2;    // 裤子
+                    case 2, 0 -> lv >= 3; // 胸甲 + 靴子
+                    default -> false;
+                };
+                if (!forbid) continue;
 
-                    var st = armor.get(i);
-                    if (st.isEmpty()) continue;
-                    armor.set(i, net.minecraft.world.item.ItemStack.EMPTY);
-                    p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                            "§c[赤裸] " + st.getHoverName().getString() + " 被摧毁"), true);
-                }
+                ItemStack st = armor.get(i);
+                if (st.isEmpty()) continue;
+
+                armor.set(i, ItemStack.EMPTY);
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "§c[赤裸] " + st.getHoverName().getString() + " 被摧毁"), true);
             }
         }
     }
 
+    // ======================= 贫瘠 / 禁附 =======================
+
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.isCanceled()) return;
-        var level = event.getLevel();
         Player p = event.getPlayer();
-        if (p == null) return;
+        if (p == null || p.level().isClientSide()) return;
 
         var state = event.getState();
 
-        // 贫瘠：矿物 50% 挖了不掉
-        if (RunManager.has(p, Effect.ORE) && isOre(state)
-                && level.getRandom().nextBoolean()) {
-            event.setCanceled(true);
-            return;
-        }
-
-        // 禁附：禁止破坏附魔台
-        if (RunManager.has(p, Effect.NO_ENCHANT)
-                && state.is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE)) {
-            event.setCanceled(true);
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                    "§c[禁附] 无法破坏附魔台"), true);
+        // 贫瘠：矿物 50% 不掉落
+        if (RunManager.has(p, Effect.ORE) && isOre(state)) {
+            if (p.getRandom().nextFloat() < 0.5f) {
+                event.setCanceled(true);
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "§8[贫瘠] 矿石碎裂了，什么也没留下"), true);
+            }
         }
     }
 
@@ -117,6 +96,8 @@ public final class EnvironmentEvents {
                 || state.is(BlockTags.LAPIS_ORES)
                 || state.is(BlockTags.COPPER_ORES);
     }
+
+    // ======================= 禁附 =======================
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
