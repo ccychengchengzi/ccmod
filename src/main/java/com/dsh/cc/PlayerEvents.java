@@ -292,6 +292,11 @@ public final class PlayerEvents {
                     killer.sendSystemMessage(Component.literal(
                             "\u00a76[\u5371\u673a\u5408\u7ea6] \u884c\u52a8\u5b8c\u6210\uff01\u98ce\u9669\u5206 " + run.score()
                                     + "\u3000\u6b7b\u4ea1 " + run.deaths + " \u6b21"));
+
+                    // 结算信号：用带特殊前缀的聊天消息，客户端拦截后打开结算界面
+                    killer.sendSystemMessage(Component.literal(
+                            "\u00a7zCCRESULT:" + run.score() + ":" + run.deaths
+                                    + ":" + String.join(",", run.ids)));
                 }
             }
         }
