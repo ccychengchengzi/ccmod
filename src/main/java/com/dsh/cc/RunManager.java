@@ -69,6 +69,22 @@ public final class RunManager {
         return RUNS.computeIfAbsent(keyOf(p), k -> new Run());
     }
 
+    /** 存档标识（同存档内所有玩家相同），供 RunStats 使用 */
+    public static int worldKey(Player p) {
+        String w = "unknown";
+        try {
+            var srv = p.level().getServer();
+            if (srv != null) {
+                w = srv.getWorldData().getLevelName()
+                        + "@" + srv.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            } else {
+                w = String.valueOf(p.level().dimension().location());
+            }
+        } catch (Throwable ignored) {
+        }
+        return w.hashCode();
+    }
+
     /** 切换存档时清空（由 PlayerEvents 调用） */
     public static void resetAll() {
         RUNS.clear();
