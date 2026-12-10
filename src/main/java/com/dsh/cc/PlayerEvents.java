@@ -95,6 +95,11 @@ public final class PlayerEvents {
         // 记录受伤时间（充血用）
         TickEvents.markHurt(player);
 
+        // 玩家打怪时也记录 mob 的受伤时间（充血给怪物回血）
+        if (event.getSource().getEntity() instanceof Player) {
+            TickEvents.markHurt(event.getEntity());
+        }
+
         // 中毒：受伤后获得中毒 II 12 秒（掉到 1 点自动停）
         if (RunManager.has(player, Effect.POISON_HIT) && event.getAmount() > 0
                 && !player.level().isClientSide()) {
