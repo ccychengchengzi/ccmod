@@ -164,24 +164,43 @@ public final class MobTickUnified {
 
     // ======================= 充血 =======================
 
+    /**
+     * 充血：脱离战斗后每秒回复 value% 最大生命。
+     *
+     *   充血 I  5%  / 秒，需脱离战斗 14 秒
+     *   充血 II 10% / 秒，需脱离战斗 10 秒
+     *
+     * 任何伤害都会重置计时（见 PlayerEvents.onMobHurt）。
+     */
     private static void handleRegen(Mob mob, Player near, long gt) {
         Contract regen = RunManager.firstOf(near, Effect.REGEN);
-        if (regen == null) return;
+        if (regen == null) {
+            REGEN_ACC.remove(mob.getUUID());
+            return;
+        }
 
         long last = mob.getPersistentData().getLong("cc_last_hurt");
-        if (last <= 0) return;   // 从没被打过 -> 不回血
+        if (last <= 0) return;                    // 从没受过伤 -> 不回血
 
-        long delay = (regen.value() >= 0.10) ? 200 : 280;
-        if (gt - last < delay) return;
+        // 充血 I(0.05) 延迟 14 秒；充血 II(0.10) 延迟 10 秒
+        long delay = (regen.value() >= 0.10) ? 200L : 280L;
+        if (gt - last < delay) return;            // 还在战斗中
 
         float max = mob.getMaxHealth();
-        if (mob.getHealth() >= max) return;
+        if (mob.getHealth() >= max) {
+            REGEN_ACC.put(mob.getUUID(), 0);      // 满血清零累积
+            return;
+        }
 
-        int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0)
-                + (int) Math.round(max * regen.value() * 100);
+        // 累积百分比（万分比），避免小数丢失
+        int perSec = (int) Math.round(max * regen.value() * 100.0);   // 血量×100
+        int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0) + perSec;
         int gain = acc / 100;
         REGEN_ACC.put(mob.getUUID(), acc % 100);
-        if (gain > 0) mob.setHealth(Math.min(max, mob.getHealth() + gain));
+
+        if (gain > 0) {
+            mob.setHealth(Math.min(max, mob.getHealth() + gain));
+        }
     }
 
     // ======================= 爆破 =======================
