@@ -27,6 +27,8 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onRespawn);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onClone);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHurt);
+        NeoForge.EVENT_BUS.addListener(PlayerEvents::onMobHurt);
+        NeoForge.EVENT_BUS.addListener(PlayerEvents::onAffixHurt);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onBreakSpeed);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHeal);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onDeath);
