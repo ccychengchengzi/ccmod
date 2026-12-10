@@ -36,7 +36,12 @@ public final class ContractRegistry {
         // --- E 规则 ---
         HARDCORE,
         // --- S 支援 ---
-        SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY
+        SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY,
+        // --- A 进阶（0 分，同一组互斥）---
+        ADV_HP_ATK, ADV_PLAYER,
+        // --- X 扩展（||| 右侧，红色）---
+        WEAK_BAG, SMALL_ZOMBIE, SNIPER, FATIGUE_WEAPON,
+        DRAGON_REVIVE, SHIELD
     }
 
     public record Contract(String id, String name, int score, Effect effect, double value, String group) {
@@ -145,6 +150,20 @@ public final class ContractRegistry {
         add("suptorch", "应急储备", -20, Effect.SUP_TORCH, 32, null);
         add("suprevive", "返魂之约", -30, Effect.SUP_REVIVE, 1, "immortal");
         add("dayhelp", "白日", -30, Effect.SUP_DAY, 1, null);
+
+    // ======================= A 进阶（0 分，不计入风险分）=======================
+    add("adv1", "进阶 I", 0, Effect.ADV_HP_ATK, 2.00, "adv");
+    add("adv2", "进阶 II", 0, Effect.ADV_PLAYER, 0.50, "adv");
+
+    // ======================= X 扩展（0 分，||| 右侧）=======================
+    add("weakbag1", "肌无力 I", 20, Effect.WEAK_BAG, 1, "weakbag");
+    add("weakbag2", "肌无力 II", 30, Effect.WEAK_BAG, 2, "weakbag");
+    add("smallzombie", "缩小", 30, Effect.SMALL_ZOMBIE, 1.50, null);
+    add("sniper", "神射手", 20, Effect.SNIPER, 2.00, null);
+    add("fatiguew", "乏力", 30, Effect.FATIGUE_WEAPON, 3.00, null);
+    add("drevive", "复活", 30, Effect.DRAGON_REVIVE, 1.00, null);
+    add("shield1", "护盾 I", 20, Effect.SHIELD, 5.00, "shield");
+    add("shield2", "护盾 II", 30, Effect.SHIELD, 10.00, "shield");
     }
 
     private static void add(String id, String name, int score, Effect effect, double value, String group) {
