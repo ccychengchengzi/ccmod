@@ -246,8 +246,12 @@ public final class PlayerEvents {
                 run.reviveUsed = true;
                 event.setCanceled(true);
                 player.setHealth(player.getMaxHealth());
-                player.removeAllEffects();
-                player.displayClientMessage(Component.literal("§a[返魂之约] 你复活了！"), false);
+                // 只清负面效果，保留正面 buff
+                for (var eff : new java.util.ArrayList<>(player.getActiveEffects())) {
+                    if (!eff.getEffect().isBeneficial()) player.removeEffect(eff.getEffect());
+                }
+                player.invulnerableTime = 40;          // 2 秒无敌，防止瞬间再死
+                player.displayClientMessage(Component.literal("\u00a7a[\u8fd4\u9b42\u4e4b\u7ea6] \u4f60\u590d\u6d3b\u4e86\uff01"), false);
                 return;
             }
 
@@ -278,10 +282,14 @@ public final class PlayerEvents {
             Player killer = dragon.level().getNearestPlayer(dragon, 128);
             if (killer != null && !killer.level().isClientSide()) {
                 RunManager.Run run = RunManager.get(killer);
-                run.active = false;
-                killer.sendSystemMessage(Component.literal(
-                        "§6[危机合约] 行动完成！风险分 " + run.score()
-                        + "　死亡 " + run.deaths + " 次"));
+                // 若有「复活」词条，先不结算，等龙真正不再复活
+                if (!RunManager.has(killer, Effect.DRAGON_REVIVE)
+                        || dragon.getPersistentData().getBoolean("cc_dragon_revived")) {
+                    run.active = false;
+                    killer.sendSystemMessage(Component.literal(
+                            "\u00a76[\u5371\u673a\u5408\u7ea6] \u884c\u52a8\u5b8c\u6210\uff01\u98ce\u9669\u5206 " + run.score()
+                                    + "\u3000\u6b7b\u4ea1 " + run.deaths + " \u6b21"));
+                }
             }
         }
     }
