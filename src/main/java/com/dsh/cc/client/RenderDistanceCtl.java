@@ -5,39 +5,32 @@ import com.dsh.cc.RunManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Fog / Dark: shrink the client render distance.
+ * 迷雾 / 黑暗：压缩客户端渲染距离。
  *
- *   Dark -> 1 chunk (16 blocks)
- *   Fog  -> 2 chunks (32 blocks)
+ *   黑暗 -> 1 区块（16 格）
+ *   迷雾 -> 2 区块（32 格）
+ *
+ * 用 ClientTickEvent（每 tick 触发，比渲染事件稳定）。
  */
 public final class RenderDistanceCtl {
 
     private static int saved = -1;
     private static int lastApplied = -1;
-    private static boolean logged = false;
 
     private RenderDistanceCtl() {}
 
     @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        // AFTER_SKY 每帧都触发（1.20.4 确定存在）
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
+    public static void onClientTick(ClientTickEvent.Post event) {
         tick();
     }
 
-    /** 也可从 Screen.render 调用 */
+    /** 对外接口，也可从 Screen.render 调用 */
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.options == null || mc.player == null) return;
-
-        if (!logged) {
-            logged = true;
-            com.dsh.cc.ContingencyContract.LOG.info("[危机合约] RenderDistanceCtl 首次执行");
-        }
-
         apply(mc, mc.player);
     }
 
@@ -62,14 +55,15 @@ public final class RenderDistanceCtl {
             if (before != target) {
                 mc.options.renderDistance().set(target);
                 com.dsh.cc.ContingencyContract.LOG.info(
-                        "[危机合约] 渲染距离 {} -> {} (dark={}, fog={})",
+                        "[\u5371\u673a\u5408\u7ea6] renderDistance {} -> {} (dark={}, fog={})",
                         before, target, dark, fog);
             }
         } else if (saved >= 0) {
             if (before != saved) {
                 mc.options.renderDistance().set(saved);
                 com.dsh.cc.ContingencyContract.LOG.info(
-                        "[危机合约] 渲染距离恢复 {} -> {}", before, saved);
+                        "[\u5371\u673a\u5408\u7ea6] renderDistance restore {} -> {}",
+                        before, saved);
             }
             saved = -1;
         }
