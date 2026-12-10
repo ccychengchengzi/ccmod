@@ -6,14 +6,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
- * 迷雾 / 黑暗：压缩客户端渲染距离。
+ * 迷雾 / 黑暗：
+ *   - 压缩区块渲染距离（决定能看到多远）
+ *   - 压缩雾的起止距离（决定视野"糊"到哪）
  *
- *   黑暗 -> 1 区块（16 格）
- *   迷雾 -> 2 区块（32 格）
+ *   迷雾：渲染距离 4 区块，雾 16 ? 64 格
+ *   黑暗：渲染距离 2 区块，雾 8 ? 32 格
  *
- * 用 ClientTickEvent（每 tick 触发，比渲染事件稳定）。
+ * 范围数值翻倍：迷雾 64、黑暗 32。
  */
 public final class RenderDistanceCtl {
 
@@ -27,23 +30,42 @@ public final class RenderDistanceCtl {
         tick();
     }
 
-    /** 对外接口，也可从 Screen.render 调用 */
+    /** 每帧调用，控制雾 */
+    @SubscribeEvent
+    public static void onFog(ViewportEvent.RenderFog event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null) return;
+
+        int tier = tier(mc.player);
+        if (tier <= 0) return;
+
+        // tier 2 = 黑暗（32 格），tier 1 = 迷雾（64 格）
+        float far = (tier == 2) ? 32.0f : 64.0f;
+        float near = far * 0.25f;
+
+        event.setNearPlaneDistance(near);
+        event.setFarPlaneDistance(far);
+        event.setCanceled(true);
+    }
+
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.options == null || mc.player == null) return;
         apply(mc, mc.player);
     }
 
-    private static void apply(Minecraft mc, Player p) {
-        int target = 0;
-        boolean dark = RunManager.has(p, Effect.DARK);
-        boolean fog = RunManager.has(p, Effect.FOG);
+    /** 2=黑暗 1=迷雾 0=无 */
+    private static int tier(Player p) {
+        if (RunManager.has(p, Effect.DARK)) return 2;
+        if (RunManager.has(p, Effect.FOG)) return 1;
+        return 0;
+    }
 
-        if (dark) {
-            target = 1;
-        } else if (fog) {
-            target = 2;
-        }
+    private static void apply(Minecraft mc, Player p) {
+        int tier = tier(p);
+
+        // 黑暗 2 区块，迷雾 4 区块
+        int target = (tier == 2) ? 2 : (tier == 1) ? 4 : 0;
 
         if (target == lastApplied) return;
 
@@ -55,15 +77,11 @@ public final class RenderDistanceCtl {
             if (before != target) {
                 mc.options.renderDistance().set(target);
                 com.dsh.cc.ContingencyContract.LOG.info(
-                        "[\u5371\u673a\u5408\u7ea6] renderDistance {} -> {} (dark={}, fog={})",
-                        before, target, dark, fog);
+                        "[\u5371\u673a\u5408\u7ea6] renderDistance {} -> {}", before, target);
             }
         } else if (saved >= 0) {
             if (before != saved) {
                 mc.options.renderDistance().set(saved);
-                com.dsh.cc.ContingencyContract.LOG.info(
-                        "[\u5371\u673a\u5408\u7ea6] renderDistance restore {} -> {}",
-                        before, saved);
             }
             saved = -1;
         }
