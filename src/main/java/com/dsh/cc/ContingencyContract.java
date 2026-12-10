@@ -40,6 +40,7 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(SealManager::onDimension);
         NeoForge.EVENT_BUS.addListener(SealManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EndEvents::onDragonTick);
+        NeoForge.EVENT_BUS.addListener(EndEvents::onDragonHeal);
 
 
 
