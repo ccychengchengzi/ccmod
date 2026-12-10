@@ -40,8 +40,8 @@ public final class ExtendedEvents {
     private static final String SMALL_KEY = "cc_small";
     private static final String DRAGON_REVIVED_KEY = "cc_dragon_revived";
 
-    private static final UUID SNIPER_ID =
-            UUID.nameUUIDFromBytes("cc:sniper".getBytes(StandardCharsets.UTF_8));
+    private static final UUID SMELL_ATK_ID =
+            UUID.nameUUIDFromBytes("cc:small_atk".getBytes(StandardCharsets.UTF_8));
 
     private ExtendedEvents() {}
 
@@ -63,9 +63,9 @@ public final class ExtendedEvents {
         zombie.getPersistentData().putBoolean(SMALL_KEY, true);
 
         AttributeInstance atk = zombie.getAttribute(Attributes.ATTACK_DAMAGE);
-        if (atk != null && atk.getModifier(SNIPER_ID) == null) {
+        if (atk != null && atk.getModifier(SMELL_ATK_ID) == null) {
             atk.addPermanentModifier(new AttributeModifier(
-                    SNIPER_ID, "cc:small_atk", c.value() - 1.0,
+                    SMELL_ATK_ID, "cc:small_atk", c.value() - 1.0,
                     AttributeModifier.Operation.MULTIPLY_BASE));
         }
     }
@@ -85,32 +85,36 @@ public final class ExtendedEvents {
         if (near == null) return;
         if (!RunManager.has(near, Effect.SNIPER)) return;
 
+        // 箭刚生成时速度可能还没设置，跳过
+        var dm = arrow.getDeltaMovement();
+        if (dm.lengthSqr() < 1.0E-4) return;
+
         sk.getPersistentData().putBoolean("cc_sniper_done", true);
 
         for (int i = 0; i < 2; i++) {
             Arrow extra = new Arrow(sk.level(), sk);
             extra.setPos(arrow.getX(), arrow.getY(), arrow.getZ());
-            double spread = 0.12;
-            extra.shoot(arrow.getDeltaMovement().x + (sk.getRandom().nextDouble() - 0.5) * spread,
-                    arrow.getDeltaMovement().y + (sk.getRandom().nextDouble() - 0.5) * spread,
-                    arrow.getDeltaMovement().z + (sk.getRandom().nextDouble() - 0.5) * spread,
+            extra.getPersistentData().putBoolean("cc_sniper_copy", true);   // 先标记，防止被再次复制
+            double spread = 0.08;
+            extra.shoot(dm.x + (sk.getRandom().nextDouble() - 0.5) * spread,
+                    dm.y + (sk.getRandom().nextDouble() - 0.5) * spread,
+                    dm.z + (sk.getRandom().nextDouble() - 0.5) * spread,
                     1.0f, 2.0f);
-            extra.getPersistentData().putBoolean("cc_sniper_copy", true);
-            if (arrow.getBaseDamage() >= 0) extra.setBaseDamage(arrow.getBaseDamage());
+            if (arrow.getBaseDamage() > 0) extra.setBaseDamage(arrow.getBaseDamage());
+            extra.pickup = AbstractArrow.Pickup.DISALLOWED;
             sk.level().addFreshEntity(extra);
         }
 
         // 下一 tick 解锁，让下一次射击能再触发
-        int gt = (int) (sk.level().getGameTime() & 0x7FFFFFFF);
-        SNIPER_UNLOCK.put(sk.getUUID(), gt);
+        SNIPER_UNLOCK.put(sk.getUUID(), sk.level().getGameTime());
     }
 
-    private static final Map<UUID, Integer> SNIPER_UNLOCK = new HashMap<>();
+    private static final Map<UUID, Long> SNIPER_UNLOCK = new HashMap<>();
 
     @SubscribeEvent
     public static void onSkeletonTick(LivingEvent.LivingTickEvent event) {
         if (!(event.getEntity() instanceof Skeleton sk)) return;
-        Integer t = SNIPER_UNLOCK.get(sk.getUUID());
+        Long t = SNIPER_UNLOCK.get(sk.getUUID());
         if (t == null) return;
         if (sk.level().getGameTime() - t >= 10) {
             sk.getPersistentData().putBoolean("cc_sniper_done", false);
@@ -151,8 +155,8 @@ public final class ExtendedEvents {
 
         mob.getPersistentData().putInt(SHIELD_KEY, layers - 1);
         if (layers - 1 == 0) {
-            mob.displayClientMessage(
-                    net.minecraft.network.chat.Component.literal("\u00a7e[\u62a4\u76fe] \u7834\u788e"), false);
+            near.displayClientMessage(
+                    net.minecraft.network.chat.Component.literal("\u00a7e[\u62a4\u76fe] \u76ee\u6807\u62a4\u76fe\u7834\u788e"), true);
         }
     }
 
@@ -170,27 +174,55 @@ public final class ExtendedEvents {
 
         dragon.getPersistentData().putBoolean(DRAGON_REVIVED_KEY, true);
 
-        // 延迟 20 tick：等死亡动画播完再复活
         final var level = dragon.level();
         final double x = dragon.getX(), y = dragon.getY(), z = dragon.getZ();
         final float yRot = dragon.getYRot();
+        final Player who = near;
 
-        ((net.minecraft.server.level.ServerLevel) level).getServer().execute(() -> {
-            try {
-                Thread.sleep(0);   // 不阻塞，只是保证在 server 线程
-            } catch (Throwable ignored) {
-            }
-        });
+        near.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                "\u00a75[\u590d\u6d3b] \u672b\u5f71\u9f99\u5373\u5c06\u590d\u6d3b..."));
 
-        // 复活末影龙
+        // 记录：40 tick 后在 tick 里真正生成（避免在死亡流程中创建实体）
+        PENDING.put(level.dimension(), new Pending(level, x, y, z, yRot, who, 40));
+    }
+
+    /** 延迟生成的复活任务 */
+    private record Pending(net.minecraft.world.level.Level level, double x, double y,
+                           double z, float yRot, Player player, int delay) {}
+
+    private static final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Pending> PENDING
+            = new HashMap<>();
+
+    @SubscribeEvent
+    public static void onPendingTick(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Player p)) return;
+        if (p.level().isClientSide()) return;
+        if (p.level().getGameTime() % 20 != 0) return;
+
+        var key = p.level().dimension();
+        Pending pd = PENDING.get(key);
+        if (pd == null) return;
+
+        int left = pd.delay() - 20;
+        if (left > 0) {
+            PENDING.put(key, new Pending(pd.level(), pd.x(), pd.y(), pd.z(),
+                    pd.yRot(), pd.player(), left));
+            return;
+        }
+        PENDING.remove(key);
+        spawnRevive(pd);
+    }
+
+    private static void spawnRevive(Pending pd) {
+        var level = pd.level();
+
         EnderDragon again = EntityType.ENDER_DRAGON.create(level);
         if (again != null) {
-            again.moveTo(x, y, z, yRot, 0f);
+            again.moveTo(pd.x(), pd.y(), pd.z(), pd.yRot(), 0f);
             again.getPersistentData().putBoolean(DRAGON_REVIVED_KEY, true);
             level.addFreshEntity(again);
         }
 
-        // 召唤凋零（最大生命 -70%，每秒 -5 生命）
         WitherBoss wither = EntityType.WITHER.create(level);
         if (wither != null) {
             var hp = wither.getAttribute(Attributes.MAX_HEALTH);
@@ -201,27 +233,28 @@ public final class ExtendedEvents {
                         AttributeModifier.Operation.MULTIPLY_BASE));
             }
             wither.setHealth(wither.getMaxHealth());
-            wither.moveTo(x + 3, y, z, 0f, 0f);
-            wither.setTarget(near);
+            wither.moveTo(pd.x() + 3, pd.y(), pd.z(), 0f, 0f);
+            if (pd.player() != null) wither.setTarget(pd.player());
+            wither.setPersistenceRequired();
+            wither.getPersistentData().putBoolean(DRAGON_REVIVED_KEY, true);
             level.addFreshEntity(wither);
         }
 
-        near.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                "\u00a75[\u590d\u6d3b] \u672b\u5f71\u9f99\u590d\u6d3b\u4e86\uff0c\u5e76\u53ec\u5524\u4e86\u51cb\u96f6\uff01"));
+        if (pd.player() != null) {
+            pd.player().sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "\u00a75[\u590d\u6d3b] \u672b\u5f71\u9f99\u590d\u6d3b\u4e86\uff0c\u5e76\u53ec\u5524\u4e86\u51cb\u96f6\uff01"));
+        }
     }
 
-    /** 凋零每秒 -5 生命 */
+    /** 凋零每秒 -5 生命（但不会因此死亡，最低保留 1 点） */
     @SubscribeEvent
     public static void onWitherTick(LivingEvent.LivingTickEvent event) {
         if (!(event.getEntity() instanceof WitherBoss wither)) return;
         if (wither.level().isClientSide()) return;
         if (wither.level().getGameTime() % 20 != 0) return;
+        if (!wither.getPersistentData().getBoolean(DRAGON_REVIVED_KEY)) return;
 
         float hp = wither.getHealth() - 5.0f;
-        if (hp <= 0) {
-            wither.hurt(wither.damageSources().magic(), 1000f);
-        } else {
-            wither.setHealth(hp);
-        }
+        wither.setHealth(Math.max(1.0f, hp));
     }
 }
