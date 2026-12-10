@@ -40,6 +40,27 @@ public final class EnvironmentEvents {
             if (extra > 0f) p.causeFoodExhaustion(extra);
         }
 
+        // ---- 肌无力：锁定背包末尾 N 行（9 格/行），物品掉出 ----
+        var weakBag = RunManager.firstOf(p, Effect.WEAK_BAG);
+        if (weakBag != null) {
+            int rows = (int) weakBag.value();          // 1 / 2
+            int locked = rows * 9;
+            var inv = p.getInventory();
+            int hotbarStart = 0;
+            // 主背包 9..35 是 3 行；锁掉末尾 locked 格
+            int lockFrom = 36 - locked;
+            if (lockFrom < 9) lockFrom = 9;
+
+            for (int i = lockFrom; i < 36; i++) {
+                ItemStack st = inv.getItem(i);
+                if (st.isEmpty()) continue;
+                inv.setItem(i, ItemStack.EMPTY);
+                p.drop(st, false);
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "§c[肌无力] " + st.getHoverName().getString() + " 拿不动，掉了"), true);
+            }
+        }
+
         // ---- 赤裸：摧毁对应部位护甲 ----
         var naked = RunManager.firstOf(p, Effect.NAKED);
         if (naked != null) {
