@@ -140,7 +140,7 @@ public final class RunManager {
             case ADV_PLAYER -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
             default -> { }
         }
-        if (c.effect() == Effect.FLESH) {
+        if (c.effect() == Effect.FLESH || c.effect() == Effect.ADV_PLAYER) {
             float max = p.getMaxHealth();
             if (p.getHealth() > max) p.setHealth(max);
         }
@@ -154,7 +154,7 @@ public final class RunManager {
             case ADV_PLAYER -> removeMod(p, Attributes.MAX_HEALTH, c);
             default -> { }
         }
-        clearMobEffects(p);
+        // 注意：不清夜视，支援夜视由 EnvironmentEvents 自行维护
         float max = p.getMaxHealth();
         if (p.getHealth() > max) p.setHealth(max);
     }
@@ -206,7 +206,7 @@ public final class RunManager {
         if (inst == null) return;
         AttributeModifier mod = new AttributeModifier(uuidOf(c.id()), "cc:" + c.id(), amount,
                 AttributeModifier.Operation.MULTIPLY_BASE);
-        if (!inst.hasModifier(mod)) inst.addPermanentModifier(mod);
+        if (inst.getModifier(uuidOf(c.id())) == null) inst.addPermanentModifier(mod);
     }
 
     private static void removeMod(Player p, Attribute attr, Contract c) {
