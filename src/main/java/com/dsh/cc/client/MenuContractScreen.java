@@ -53,6 +53,8 @@ public class MenuContractScreen extends Screen {
     private final List<Slot> slots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
     private final Set<String> selected = new LinkedHashSet<>();
+    /** 进阶词条（0 分，显示在 2 分行末尾） */
+    private final List<Contract> advContracts = new ArrayList<>();
 
     private int tabIdx = 0;
 
@@ -121,6 +123,12 @@ public class MenuContractScreen extends Screen {
             String g = c.group();
             int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
             boolean isSup = c.isSupport() || c.score() < 0;
+
+            // 进阶词条单独收集，放到 2 分行末尾
+            if (isExt(c.effect())) {
+                advContracts.add(c);
+                continue;
+            }
 
             if (g != null && groupSlots.containsKey(g)) {
                 if (isSup) {
@@ -327,6 +335,22 @@ public class MenuContractScreen extends Screen {
                 drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
                 col++;
             }
+
+            // 2 分行末尾：||| 分隔 + 进阶词条
+            if (ri == 1 && !advContracts.isEmpty()) {
+                int sepX2 = baseX + col * perCard;
+                g.drawString(font, "|||", sepX2 + 2, y + GuiTheme.CARD_H / 2 - 4, 0xFF9B7BD4, false);
+                col++;
+
+                // 紫色徽章
+                g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + 18, y + 14, 0, 0, 16, 16, 16, 16);
+                col++;
+
+                for (Contract ac : advContracts) {
+                    drawCard(g, font, ac, baseX + col * perCard, y, mx, my, ri, col);
+                    col++;
+                }
+            }
         }
 
         // 悬停提示
@@ -365,6 +389,7 @@ public class MenuContractScreen extends Screen {
         int color = sel ? 0xFFFFD39A
                 : locked ? GuiTheme.C_TEXT_DIM
                 : c.isSupport() ? 0xFFB9F0D5
+                : isExt(c.effect()) ? 0xFFFF6B6B
                 : GuiTheme.C_TEXT;
         g.drawString(font, name, x + (GuiTheme.CARD_W - font.width(name)) / 2,
                 y + GuiTheme.CARD_H - 13, color, false);
@@ -468,9 +493,27 @@ public class MenuContractScreen extends Screen {
         Row row = rows.get(ri);
         if (col < slots.size()) return slots.get(col).byScore[row.tier];
         int idx = col - slots.size();
-        return idx >= 0 && idx < row.fallback.size() ? row.fallback.get(idx) : null;
+        if (idx < 0) return null;
+
+        // 2 分行末尾：advContracts 前面有 1 个 ||| 占位
+        if (ri == 1 && !advContracts.isEmpty()) {
+            if (idx < 2) return null;           // ||| + 紫色徽章
+            idx -= 2;
+            if (idx < advContracts.size()) return advContracts.get(idx);
+            idx -= advContracts.size();
+        }
+
+        return idx < row.fallback.size() ? row.fallback.get(idx) : null;
     }
 
+    /** ||| 右侧的扩展词条（含进阶） */
+    static boolean isExt(ContractRegistry.Effect e) {
+        return switch (e) {
+            case ADV_HP_ATK, ADV_PLAYER, WEAK_BAG, SMALL_ZOMBIE,
+                 SNIPER, FATIGUE_WEAPON, DRAGON_REVIVE, SHIELD -> true;
+            default -> false;
+        };
+    }
     static boolean inRect(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
