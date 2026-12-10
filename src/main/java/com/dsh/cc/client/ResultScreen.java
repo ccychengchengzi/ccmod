@@ -53,8 +53,12 @@ public final class ResultScreen extends Screen {
     public ResultScreen withFighters(List<Fighter> list) {
         this.fighters.clear();
         this.fighters.addAll(list);
+        // 存活人数：死亡次数为 0 的玩家
         this.survivors = 0;
-        for (Fighter f : fighters) if (f.deaths == 0) survivors++;
+        for (Fighter f : fighters) {
+            if (f.deaths == 0) survivors++;
+        }
+        if (survivors > 10) survivors = 10;   // 生命图标最多画 10 个
         return this;
     }
 
@@ -241,9 +245,11 @@ public final class ResultScreen extends Screen {
     /** 画玩家皮肤头（24x24） */
     private void drawHead(GuiGraphics g, Fighter f, int x, int y, int size) {
         try {
-            if (!(this.minecraft.getConnection() != null)) return;
-
-            // 本地玩家优先
+            if (this.minecraft == null) {
+                g.fill(x, y, x + size, y + size, 0xFF2A3A45);
+                return;
+            }
+            // 本地玩家优先（不依赖网络连接）
             if (this.minecraft.player != null
                     && this.minecraft.player.getUUID().equals(f.uuid)) {
                 drawFace(g, this.minecraft.player.getSkinTextureLocation(),
@@ -253,6 +259,11 @@ public final class ResultScreen extends Screen {
                 return;
             }
 
+            // 其他玩家：从连接里取
+            if (this.minecraft.getConnection() == null) {
+                g.fill(x, y, x + size, y + size, 0xFF2A3A45);
+                return;
+            }
             var entry = this.minecraft.getConnection().getPlayerInfo(f.uuid);
             if (entry == null) {
                 g.fill(x, y, x + size, y + size, 0xFF2A3A45);
@@ -299,7 +310,9 @@ public final class ResultScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        close();
+        if (key == 256 || key == 257) {   // ESC / Enter
+            close();
+        }
         return true;
     }
 
