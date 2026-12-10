@@ -161,7 +161,7 @@ public final class ContractRegistry {
     add("smallzombie", "缩小", 30, Effect.SMALL_ZOMBIE, 1.50, null);
     add("sniper", "神射手", 20, Effect.SNIPER, 2.00, null);
     add("fatiguew", "乏力", 30, Effect.FATIGUE_WEAPON, 3.00, null);
-    add("drevive", "复活", 30, Effect.DRAGON_REVIVE, 1.00, null);
+    add("drevive", "复活", 50, Effect.DRAGON_REVIVE, 1.00, null);
     add("shield1", "护盾 I", 20, Effect.SHIELD, 5.00, "shield");
     add("shield2", "护盾 II", 30, Effect.SHIELD, 10.00, "shield");
     }
