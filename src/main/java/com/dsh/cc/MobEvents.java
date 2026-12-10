@@ -55,6 +55,9 @@ public final class MobEvents {
 
         mob.setHealth(mob.getMaxHealth());
 
+        // 护盾
+        ExtendedEvents.applyShield(mob, nearest);
+
         applySwarm(nearest, mob);
     }
 
@@ -100,6 +103,12 @@ public final class MobEvents {
         var armorC = RunManager.firstOf(player, Effect.ENEMY_ARMOR);
         if (armorC != null) {
             add(mob, Attributes.ARMOR, "earmor", armorC.value(), true);
+        }
+
+        // 进阶 I：敌方血量 +100%、攻击 +100%
+        if (RunManager.has(player, Effect.ADV_HP_ATK)) {
+            add(mob, Attributes.MAX_HEALTH, "adv_hp", 1.0, false);
+            add(mob, Attributes.ATTACK_DAMAGE, "adv_atk", 1.0, false);
         }
     }
 
