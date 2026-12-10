@@ -92,13 +92,8 @@ public final class PlayerEvents {
         double mult = RunManager.multiplier(player, Effect.VULNERABLE);
         if (mult != 1.0) event.setAmount((float) (event.getAmount() * mult));
 
-        // 记录受伤时间（充血用）
+        // 记录玩家受伤时间（玩家侧充备用）
         TickEvents.markHurt(player);
-
-        // 玩家打怪时也记录 mob 的受伤时间（充血给怪物回血）
-        if (event.getSource().getEntity() instanceof Player) {
-            TickEvents.markHurt(event.getEntity());
-        }
 
         // 中毒：受伤后获得中毒 II 12 秒（掉到 1 点自动停）
         if (RunManager.has(player, Effect.POISON_HIT) && event.getAmount() > 0
@@ -106,6 +101,40 @@ public final class PlayerEvents {
             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                     net.minecraft.world.effect.MobEffects.POISON, 240, 1, false, true));
         }
+    }
+
+    /** 高压词缀：怪物打玩家时附带效果 */
+    @SubscribeEvent
+    public static void onAffixHurt(LivingHurtEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (player.level().isClientSide()) return;
+        if (!(event.getSource().getEntity() instanceof net.minecraft.world.entity.Mob mob)) return;
+
+        int affix = MobEvents.affix(mob);
+        if (affix <= 0) return;
+
+        switch (affix) {
+            case 1 -> player.setRemainingFireTicks(100);      // 烈焰：着火 5 秒
+            case 2 -> player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.POISON, 160, 0, false, true));
+            case 3 -> {                                       // 蛮力：额外击退
+                double dx = player.getX() - mob.getX();
+                double dz = player.getZ() - mob.getZ();
+                double len = Math.sqrt(dx * dx + dz * dz);
+                if (len > 0.001) player.push(dx / len * 1.2, 0.4, dz / len * 1.2);
+            }
+            default -> { }
+        }
+    }
+
+    /** 记录怪物被玩家打的时间（充血用） */
+    @SubscribeEvent
+    public static void onMobHurt(LivingHurtEvent event) {
+        if (event.getEntity() instanceof Player) return;
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.Mob mob)) return;
+        if (mob.level().isClientSide()) return;
+        if (!(event.getSource().getEntity() instanceof Player)) return;
+        TickEvents.markHurt(mob);
     }
 
     /** 禁疗 */
