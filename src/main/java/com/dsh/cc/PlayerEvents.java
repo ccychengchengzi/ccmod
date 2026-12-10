@@ -166,13 +166,16 @@ public final class PlayerEvents {
     }
 
 
-    /** 记录怪物被玩家打的时间（充血用） */
+    /**
+     * 记录怪物受伤时间（充血用）。
+     * 任何伤害来源都算——玩家、环境、其它怪物、爆炸，全部重置计时。
+     */
     @SubscribeEvent
     public static void onMobHurt(LivingHurtEvent event) {
         if (event.getEntity() instanceof Player) return;
         if (!(event.getEntity() instanceof net.minecraft.world.entity.Mob mob)) return;
         if (mob.level().isClientSide()) return;
-        if (!(event.getSource().getEntity() instanceof Player)) return;
+        if (event.getAmount() <= 0) return;
         TickEvents.markHurt(mob);
     }
 
