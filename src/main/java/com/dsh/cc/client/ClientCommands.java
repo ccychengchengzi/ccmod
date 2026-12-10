@@ -40,8 +40,8 @@ public final class ClientCommands {
             }
         }
         mc.setScreen(new ResultScreen(list)
-                .withMembers(1, 1)
-                .withStage(com.dsh.cc.RunManager.get(mc.player).score() / 10));
+                .withFighters(ResultPainter.collectFighters(mc))
+                .withStage(Math.max(1, com.dsh.cc.RunManager.get(mc.player).score() / 10)));
         return 1;
     }
 
