@@ -169,6 +169,8 @@ public final class MobTickUnified {
         if (regen == null) return;
 
         long last = mob.getPersistentData().getLong("cc_last_hurt");
+        if (last <= 0) return;   // 从没被打过 -> 不回血
+
         long delay = (regen.value() >= 0.10) ? 200 : 280;
         if (gt - last < delay) return;
 
