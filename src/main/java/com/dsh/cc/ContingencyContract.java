@@ -27,6 +27,7 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onRespawn);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onClone);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHurt);
+        NeoForge.EVENT_BUS.addListener(PlayerEvents::onFatigueAttack);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onMobHurt);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onAffixHurt);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onBreakSpeed);
@@ -41,6 +42,14 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(SealManager::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(EndEvents::onDragonTick);
         NeoForge.EVENT_BUS.addListener(EndEvents::onDragonHeal);
+
+        // 扩展词条
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onZombieSpawn);
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onArrowSpawn);
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onSkeletonTick);
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onShieldHurt);
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onDragonDeath);
+        NeoForge.EVENT_BUS.addListener(ExtendedEvents::onWitherTick);
 
 
 
