@@ -389,6 +389,7 @@ public class ContractScreen extends Screen {
         g.blit(texture, x, y, 0, 0, GuiTheme.CARD_W, GuiTheme.CARD_H, GuiTheme.CARD_W, GuiTheme.CARD_H);
         if (hover) pose.popPose();
 
+        boolean ext = isExt(c.effect());
         String name = c.name();
         if (font.width(name) > GuiTheme.CARD_W - 4) {
             name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 6);
@@ -398,6 +399,12 @@ public class ContractScreen extends Screen {
                 : c.isSupport() ? 0xFFB9F0D5
                 : isExt(c.effect()) ? 0xFFFF6B6B
                 : GuiTheme.C_TEXT;
+        // 扩展词条：顶部显示 (分数)
+        if (ext) {
+            String sc = "(" + c.score() + ")";
+            g.drawString(font, sc, x + (GuiTheme.CARD_W - font.width(sc)) / 2,
+                    y + 3, 0xFFFF6B6B, false);
+        }
         int nx = x + (GuiTheme.CARD_W - font.width(name)) / 2;
         g.drawString(font, name, nx, y + GuiTheme.CARD_H - 13, color, false);
     }
