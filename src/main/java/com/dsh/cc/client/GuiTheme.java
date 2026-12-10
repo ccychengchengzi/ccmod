@@ -24,6 +24,7 @@ public final class GuiTheme {
     public static final ResourceLocation DIAMOND_BLUE  = tex("diamond_blue.png");
     public static final ResourceLocation DIAMOND_GOLD  = tex("diamond_gold.png");
     public static final ResourceLocation DIAMOND_RED   = tex("diamond_red.png");
+    public static final ResourceLocation DIAMOND_PURPLE = tex("diamond_purple.png");
     public static final ResourceLocation PANEL         = tex("panel.png");
     public static final ResourceLocation DIVIDER       = tex("divider.png");
     public static final ResourceLocation BTN_START     = tex("btn_start.png");
