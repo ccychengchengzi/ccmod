@@ -106,6 +106,7 @@ public final class ContractRegistry {
         add("eatk", "狂暴", 20, Effect.ENEMY_ATK, 1.50, null);
         add("espd", "疾行", 20, Effect.ENEMY_SPD, 1.30, null);
         add("swarm1", "增殖 I", 10, Effect.SWARM, 1.15, "swarm");
+        add("swarm2", "增殖 II", 20, Effect.SWARM, 1.30, "swarm");
         add("swarm3", "增殖 III", 30, Effect.SWARM, 1.50, "swarm");
         add("highp", "高压", 20, Effect.HIGH_PRESSURE, 1.00, null);
         add("hunter", "猎手", 10, Effect.HUNTER, 1.50, null);
