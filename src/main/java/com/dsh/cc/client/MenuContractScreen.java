@@ -308,6 +308,9 @@ public class MenuContractScreen extends Screen {
         g.fill(gridX, gridY, gridX + gridW, gridY + gridH, 0xFF1E1712);
         outline(g, gridX, gridY, gridW, gridH, GuiTheme.C_PANEL_EDGE);
 
+        // 裁剪：卡片不允许画到网格区域外
+        g.enableScissor(gridX + 1, gridY + 1, gridX + gridW - 1, gridY + gridH - 1);
+
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
         int baseX = gridX + GuiTheme.LABEL_W + (int) scrollX;
         int baseY = gridY + 2 + (int) scrollY;
@@ -351,6 +354,8 @@ public class MenuContractScreen extends Screen {
                 }
             }
         }
+
+        g.disableScissor();
 
         // 悬停提示
         if (hoveredRow >= 0 && hoveredCol >= 0) {
