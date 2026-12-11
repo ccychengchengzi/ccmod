@@ -110,6 +110,7 @@ public class MenuContractScreen extends Screen {
         }
         // 合约里出现但 ALIGN_GROUPS 没列出的 group，补一列
         for (Contract c : ContractRegistry.all()) {
+            if (isExt(c.effect())) continue;          // 扩展词条不单独占列
             String g = c.group();
             if (g != null && !groupSlots.containsKey(g)) {
                 Slot s = new Slot(g);
@@ -471,7 +472,15 @@ public class MenuContractScreen extends Screen {
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
         // 左下角操作说明
-        g.drawString(font, "adv=" + advContracts.size() + " slots=" + slots.size() + " W=" + contentW + " gw=" + gridW + " sx=" + (int) scrollX,
+        int[] __dbg = new int[rows.size()];
+        for (int __i = 0; __i < rows.size(); __i++) {
+            int __n = 0;
+            for (Slot __s : slots) if (__s.byScore[rows.get(__i).tier] != null) __n++;
+            __dbg[__i] = __n;
+        }
+        g.drawString(font, "adv=" + advContracts.size() + " slots=" + slots.size()
+                        + " r1=" + __dbg[0] + " r2=" + __dbg[1] + " r3=" + __dbg[2]
+                        + " W=" + contentW + " gw=" + gridW + " sx=" + (int) scrollX,
                 pageX + 118, bottomY + 11, GuiTheme.C_TEXT_DIM, false);
 
         // 确认
