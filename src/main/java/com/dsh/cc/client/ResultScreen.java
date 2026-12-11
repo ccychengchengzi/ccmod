@@ -78,7 +78,7 @@ public final class ResultScreen extends Screen {
         return false;
     }
 
-    protected void handleDelayedNarration() {
+    public void handleDelayedNarration() {
     }
 
     public void rebuildWidgets() {
@@ -242,48 +242,57 @@ public final class ResultScreen extends Screen {
         }
     }
 
-    /** 画玩家皮肤头（24x24） */
+    /** 画玩家皮肤头（通过反射取皮肤纹理，兼容各版本 API 差异） */
     private void drawHead(GuiGraphics g, Fighter f, int x, int y, int size) {
         try {
             if (this.minecraft == null) {
                 g.fill(x, y, x + size, y + size, 0xFF2A3A45);
                 return;
             }
-            // 本地玩家优先（不依赖网络连接）
+
+            net.minecraft.resources.ResourceLocation skin = null;
+
+            // 本地玩家
             if (this.minecraft.player != null
                     && this.minecraft.player.getUUID().equals(f.uuid)) {
-                drawFace(g, this.minecraft.player.getSkinTextureLocation(),
-                        this.minecraft.player.isModelPartShown(
-                                net.minecraft.world.entity.player.PlayerModelPart.HAT),
-                        x, y, size);
-                return;
+                skin = reflectSkin(this.minecraft.player);
             }
 
-            // 其他玩家：从连接里取
-            if (this.minecraft.getConnection() == null) {
+            // 其他玩家
+            if (skin == null && this.minecraft.getConnection() != null) {
+                var entry = this.minecraft.getConnection().getPlayerInfo(f.uuid);
+                if (entry != null) skin = reflectSkin(entry);
+            }
+
+            if (skin == null) {
                 g.fill(x, y, x + size, y + size, 0xFF2A3A45);
                 return;
             }
-            var entry = this.minecraft.getConnection().getPlayerInfo(f.uuid);
-            if (entry == null) {
-                g.fill(x, y, x + size, y + size, 0xFF2A3A45);
-                return;
-            }
-            drawFace(g, entry.getSkinLocation(), true, x, y, size);
+            drawFace(g, skin, x, y, size);
         } catch (Throwable ignored) {
             g.fill(x, y, x + size, y + size, 0xFF2A3A45);
         }
     }
 
+    /** 反射调用 getSkinTextureLocation / getSkinLocation */
+    private static net.minecraft.resources.ResourceLocation reflectSkin(Object obj) {
+        if (obj == null) return null;
+        for (String mn : new String[]{"getSkinTextureLocation", "getSkinLocation", "skinLocation"}) {
+            try {
+                var m = obj.getClass().getMethod(mn);
+                Object r = m.invoke(obj);
+                if (r instanceof net.minecraft.resources.ResourceLocation rl) return rl;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
     /** 画 8x8 脸 + 帽子层（缩放到 size） */
     private static void drawFace(GuiGraphics g, net.minecraft.resources.ResourceLocation skin,
-                                 boolean hat, int x, int y, int size) {
-        // 脸
+                                 int x, int y, int size) {
         g.blit(skin, x, y, size, size, 8f, 8f, 8, 8, 64, 64);
-        // 帽子层（覆盖在脸上）
-        if (hat) {
-            g.blit(skin, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
-        }
+        g.blit(skin, x, y, size, size, 40f, 8f, 8, 8, 64, 64);
     }
 
     // ======================= 输入 =======================
