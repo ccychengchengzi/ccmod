@@ -92,9 +92,10 @@ public final class ExtendedEvents {
         sk.getPersistentData().putBoolean("cc_sniper_done", true);
 
         for (int i = 0; i < 2; i++) {
-            Arrow extra = new Arrow(sk.level(), sk);
+            Arrow extra = new Arrow(sk.level(), sk.getX(), sk.getEyeY() - 0.1, sk.getZ());
+            extra.setOwner(sk);
             extra.setPos(arrow.getX(), arrow.getY(), arrow.getZ());
-            extra.getPersistentData().putBoolean("cc_sniper_copy", true);   // 先标记，防止被再次复制
+            extra.getPersistentData().putBoolean("cc_sniper_copy", true);
             double spread = 0.08;
             extra.shoot(dm.x + (sk.getRandom().nextDouble() - 0.5) * spread,
                     dm.y + (sk.getRandom().nextDouble() - 0.5) * spread,
