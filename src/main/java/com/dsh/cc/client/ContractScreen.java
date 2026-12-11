@@ -98,6 +98,7 @@ public class ContractScreen extends Screen {
             slots.add(s);
         }
         for (Contract c : ContractRegistry.all()) {
+            if (isExt(c.effect())) continue;          // 扩展词条不单独占列
             String g = c.group();
             if (g != null && !groupSlots.containsKey(g)) {
                 Slot s = new Slot(g);
