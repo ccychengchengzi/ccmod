@@ -5,7 +5,7 @@ import com.dsh.cc.ContractRegistry.Contract;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +43,7 @@ public final class ResultPainter {
     }
 
     @SubscribeEvent
-    public static void onTick(ClientTickEvent.Post event) {
+    public static void onGui(RenderGuiEvent.Post event) {
         if (pending == null) return;
         String payload = pending;
         pending = null;
@@ -83,7 +83,7 @@ public final class ResultPainter {
     public static List<ResultScreen.Fighter> collectFighters(Minecraft mc) {
         List<ResultScreen.Fighter> out = new ArrayList<>();
         try {
-            var stats = com.dsh.cc.RunStatsClient.get();
+            var stats = RunStatsClient.get();
             if (stats != null && !stats.isEmpty()) {
                 out.addAll(stats);
                 return out;
