@@ -322,8 +322,8 @@ public class ContractScreen extends Screen {
             // 3) 2 分行末尾：||| + 紫色徽章（合并成一列）
             if (ri == 1 && !advContracts.isEmpty()) {
                 int sepX = baseX + col * perCard;
-                g.drawString(font, "|||", sepX + 2, y + GuiTheme.CARD_H / 2 - 6, 0xFF9B7BD4, false);
-                g.blit(GuiTheme.DIAMOND_PURPLE, sepX + 14, y + GuiTheme.CARD_H / 2 - 8,
+                g.drawString(font, "|||", sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
+                g.blit(GuiTheme.DIAMOND_PURPLE, sepX + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
                         0, 0, 16, 16, 16, 16);
                 col++;
 
