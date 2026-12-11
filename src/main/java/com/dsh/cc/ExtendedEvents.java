@@ -13,6 +13,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -92,8 +93,7 @@ public final class ExtendedEvents {
         sk.getPersistentData().putBoolean("cc_sniper_done", true);
 
         for (int i = 0; i < 2; i++) {
-            Arrow extra = new Arrow(sk.level(), sk.getX(), sk.getEyeY() - 0.1, sk.getZ());
-            extra.setOwner(sk);
+            Arrow extra = new Arrow(sk.level(), sk, new ItemStack(net.minecraft.world.item.Items.ARROW));
             extra.setPos(arrow.getX(), arrow.getY(), arrow.getZ());
             extra.getPersistentData().putBoolean("cc_sniper_copy", true);
             double spread = 0.08;
