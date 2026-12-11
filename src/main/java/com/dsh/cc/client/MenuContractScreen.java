@@ -180,6 +180,7 @@ public class MenuContractScreen extends Screen {
         for (Row r : rows) maxCols = Math.max(maxCols, slots.size() + r.fallback.size());
         if (!advContracts.isEmpty()) maxCols = Math.max(maxCols, slots.size() + 1 + advContracts.size());
         contentW = maxCols * perCard;
+        com.dsh.cc.ContingencyContract.LOG.info("[CC] buildSlots: slots={} adv={} contentW={}", slots.size(), advContracts.size(), contentW);
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
         scrollX = clampX(scrollX);
