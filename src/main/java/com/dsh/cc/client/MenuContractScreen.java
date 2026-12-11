@@ -177,6 +177,7 @@ public class MenuContractScreen extends Screen {
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
         int maxCols = slots.size();
         for (Row r : rows) maxCols = Math.max(maxCols, slots.size() + r.fallback.size());
+        if (!advContracts.isEmpty()) maxCols = Math.max(maxCols, slots.size() + 1 + advContracts.size());
         contentW = maxCols * perCard;
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
@@ -336,15 +337,13 @@ public class MenuContractScreen extends Screen {
                 col++;
             }
 
-            // 2 分行末尾：||| 分隔 + 进阶词条
+            // 2 分行末尾：||| + 紫色徽章（合并成一列，避免空隙）
             if (ri == 1 && !advContracts.isEmpty()) {
                 int sepX2 = baseX + col * perCard;
-                g.drawString(font, "|||", sepX2 + 2, y + GuiTheme.CARD_H / 2 - 4, 0xFF9B7BD4, false);
-                col++;
-
-                // 紫色徽章
-                g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + 18, y + 14, 0, 0, 16, 16, 16, 16);
-                col++;
+                g.drawString(font, "|||", sepX2 + 2, y + GuiTheme.CARD_H / 2 - 6, 0xFF9B7BD4, false);
+                g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + 14, y + GuiTheme.CARD_H / 2 - 8,
+                        0, 0, 16, 16, 16, 16);
+                col++;   // 只占 1 列
 
                 for (Contract ac : advContracts) {
                     drawCard(g, font, ac, baseX + col * perCard, y, mx, my, ri, col);
@@ -504,8 +503,8 @@ public class MenuContractScreen extends Screen {
 
         // 2 分行末尾：advContracts 前面有 1 个 ||| 占位
         if (ri == 1 && !advContracts.isEmpty()) {
-            if (idx < 2) return null;           // ||| + 紫色徽章
-            idx -= 2;
+            if (idx < 1) return null;           // ||| + 徽章 合并为 1 列
+            idx -= 1;
             if (idx < advContracts.size()) return advContracts.get(idx);
             idx -= advContracts.size();
         }
