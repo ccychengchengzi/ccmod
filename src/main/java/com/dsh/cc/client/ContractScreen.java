@@ -158,6 +158,10 @@ public class ContractScreen extends Screen {
         for (Row r : rows) {
             maxCols = Math.max(maxCols, slots.size() + r.fallback.size());
         }
+        // 2 分行末尾：1 列 ||| + 徽章，再 + 进阶词条
+        if (!advContracts.isEmpty()) {
+            maxCols = Math.max(maxCols, slots.size() + 1 + advContracts.size());
+        }
         contentWidth = maxCols * perCard;
         scrollX = clampScroll(scrollX);
     }
@@ -315,13 +319,12 @@ public class ContractScreen extends Screen {
                 col++;
             }
 
-            // 3) 2 分行末尾：||| + 紫色徽章 + 进阶词条
+            // 3) 2 分行末尾：||| + 紫色徽章（合并成一列）
             if (ri == 1 && !advContracts.isEmpty()) {
                 int sepX = baseX + col * perCard;
-                g.drawString(font, "|||", sepX + 2, y + GuiTheme.CARD_H / 2 - 4, 0xFF9B7BD4, false);
-                col++;
-
-                g.blit(GuiTheme.DIAMOND_PURPLE, sepX + 18, y + 14, 0, 0, 16, 16, 16, 16);
+                g.drawString(font, "|||", sepX + 2, y + GuiTheme.CARD_H / 2 - 6, 0xFF9B7BD4, false);
+                g.blit(GuiTheme.DIAMOND_PURPLE, sepX + 14, y + GuiTheme.CARD_H / 2 - 8,
+                        0, 0, 16, 16, 16, 16);
                 col++;
 
                 for (Contract ac : advContracts) {
@@ -355,8 +358,8 @@ public class ContractScreen extends Screen {
 
         // 2 分行末尾：||| + 徽章 各占 1 格
         if (ri == 1 && !advContracts.isEmpty()) {
-            if (idx < 2) return null;
-            idx -= 2;
+            if (idx < 1) return null;      // ||| + 徽章 合并为 1 列
+            idx -= 1;
             if (idx < advContracts.size()) return advContracts.get(idx);
             idx -= advContracts.size();
         }
