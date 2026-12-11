@@ -340,8 +340,8 @@ public class MenuContractScreen extends Screen {
             // 2 分行末尾：||| + 紫色徽章（合并成一列，避免空隙）
             if (ri == 1 && !advContracts.isEmpty()) {
                 int sepX2 = baseX + col * perCard;
-                g.drawString(font, "|||", sepX2 + 2, y + GuiTheme.CARD_H / 2 - 6, 0xFF9B7BD4, false);
-                g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + 14, y + GuiTheme.CARD_H / 2 - 8,
+                g.drawString(font, "|||", sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
+                g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
                         0, 0, 16, 16, 16, 16);
                 col++;   // 只占 1 列
 
@@ -371,7 +371,9 @@ public class MenuContractScreen extends Screen {
         if (tabIdx == 2 && !c.isSupport()) return;
 
         if (y + GuiTheme.CARD_H < gridY || y > gridY + gridH) return;
-        if (x + GuiTheme.CARD_W <= gridX + GuiTheme.LABEL_W || x >= gridX + gridW) return;
+        if (x + GuiTheme.CARD_W <= gridX + GuiTheme.LABEL_W) return;
+        // 横向裁剪：只要还露出一部分就画
+        if (x >= gridX + gridW) return;
 
         boolean sel = selected.contains(c.id());
         boolean locked = !sel && isGroupLocked(c);
@@ -464,7 +466,7 @@ public class MenuContractScreen extends Screen {
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
         // 左下角操作说明
-        g.drawString(font, "← → 横向滚动 · 拖动或滚轮 · 右键取消",
+        g.drawString(font, "adv=" + advContracts.size() + " slots=" + slots.size() + " W=" + contentW + " gw=" + gridW + " sx=" + (int) scrollX,
                 pageX + 118, bottomY + 11, GuiTheme.C_TEXT_DIM, false);
 
         // 确认
