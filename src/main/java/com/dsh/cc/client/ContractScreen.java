@@ -284,6 +284,9 @@ public class ContractScreen extends Screen {
     }
     private void renderRows(GuiGraphics g, int mx, int my,
                             net.minecraft.client.gui.Font font, RunManager.Run run) {
+        // 裁剪：卡片不允许画到网格区域外
+        g.enableScissor(cardAreaX + 1, cardAreaY + 1, cardAreaX + cardAreaW - 1, cardAreaY + cardAreaH - 1);
+
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
         int baseX = cardAreaX + GuiTheme.LABEL_W + (int) scrollX;
 
@@ -334,6 +337,8 @@ public class ContractScreen extends Screen {
                 }
             }
         }
+
+        g.disableScissor();
 
         // 悬停提示
         if (hoveredRow >= 0 && hoveredCol >= 0) {
