@@ -423,13 +423,19 @@ public class MenuContractScreen extends Screen {
 
             // ===== 3) 扩展区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
             if (!extGroups.isEmpty()) {
-                int extBase = col;   // 互斥组 + 单档词条之后
+                // 用恒定值而不是 col：col 在不同行的终值虽然相同，
+                // 但显式计算更不容易在后续改动中出错
+                int extBase = slots.size() + maxSingleCols;
 
-                // 分隔符固定画在第 2 行（20 分那行），作为视觉分界
-                if (ri == 1) {
+                // 分隔符竖排两行（20 分行 + 30 分行），形成完整的分界线
+                if (ri == 1 || ri == 2) {
                     int sepX2 = baseX + extBase * perCard;
-                    g.drawString(font, "|||", sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
-                    g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
+                    if (ri == 1) {
+                        g.drawString(font, "|||",
+                                sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
+                    }
+                    g.blit(GuiTheme.DIAMOND_PURPLE,
+                            sepX2 + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
                             0, 0, 16, 16, 16, 16);
                 }
 
