@@ -3,6 +3,7 @@ package com.dsh.cc.client;
 import com.dsh.cc.ContractRegistry;
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.ContractRegistry.Effect;
+import com.dsh.cc.RunManager;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -17,9 +18,8 @@ import java.util.Set;
  *   （客户端 p.level().getServer() 恒为 null，走 fallback 分支），
  *   所以客户端调用 RunManager.has()/multiplier() 永远读不到服务端选的词条。
  *
- * 服务端在词条变化时通过 {@link com.dsh.cc.network.ContractSyncPayload} 推送一份 id 列表，
- * 由 {@link com.dsh.cc.network.ContractNetwork} 的客户端处理器写入这里，
- * UI / 渲染 / 本地预测都读这里。
+ * 服务端在词条变化时通过 {@link com.dsh.cc.network.ContractNetwork} 推送一份 id 列表，
+ * 由 ContractNetwork 的客户端处理器写入这里，UI / 渲染 / 本地预测都读这里。
  */
 public final class ClientRunState {
 
