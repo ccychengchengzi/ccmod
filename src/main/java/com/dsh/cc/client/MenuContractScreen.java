@@ -502,7 +502,7 @@ public class MenuContractScreen extends Screen {
         if (x >= gridX + gridW) return;
 
         boolean sel = selected.contains(c.id());
-        boolean locked = !sel && isGroupLocked(c);
+        boolean locked = !sel && (isGroupLocked(c) || isRuleLocked(c));
         boolean hover = !locked && inRect(mx, my, x, y, w, h);
         if (hover) { hoveredRow = ri; hoveredCol = col; }
 
@@ -591,17 +591,38 @@ public class MenuContractScreen extends Screen {
         outline(g, cx, cy, 40, 16, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
-        // 左下角操作说明
-        int[] __dbg = new int[rows.size()];
-        for (int __i = 0; __i < rows.size(); __i++) {
-            int __n = 0;
-            for (Slot __s : slots) if (__s.byScore[rows.get(__i).tier] != null) __n++;
-            __dbg[__i] = __n;
+        // 左下角：分数上限进度 + 解锁提示
+        int cur = score();
+        int cap = ContractRegistry.SCORE_CAP;
+
+        // 分数上限进度条
+        int barX = pageX + 118;
+        int barY = bottomY + 6;
+        int barW = 120;
+        g.fill(barX, barY, barX + barW, barY + 5, 0xFF2A2119);
+        int fillW = (int) (barW * Math.min(1.0, Math.max(0, cur) / (double) cap));
+        g.fill(barX, barY, barX + fillW, barY + 5,
+                cur >= cap - 30 ? 0xFFFF6B6B : cur >= ContractRegistry.ADV_UNLOCK_SCORE ? 0xFFE8B04B : 0xFF6BA8E8);
+        outline(g, barX, barY, barW, 5, 0xFF3A2E24);
+        g.drawString(font, cur + " / " + cap, barX + barW + 6, barY - 2, GuiTheme.C_TEXT_MUTED, false);
+
+        // 提示行：优先显示临时 flash，否则显示当前解锁状态
+        String hint;
+        int hintColor;
+        if (flashMsg != null && System.currentTimeMillis() < flashUntil) {
+            hint = flashMsg;
+            hintColor = 0xFFFF6B6B;
+        } else if (!ContractRegistry.advUnlocked(cur)) {
+            hint = "进阶系统：" + (ContractRegistry.ADV_UNLOCK_SCORE - cur) + " 分后解锁";
+            hintColor = GuiTheme.C_TEXT_DIM;
+        } else if (!ContractRegistry.newPactUnlocked(selected)) {
+            hint = "进阶已解锁 · 选完进阶词条后开放新约";
+            hintColor = 0xFFE8B04B;
+        } else {
+            hint = "进阶已解锁 · 新约已开放";
+            hintColor = 0xFF7EC8FF;
         }
-        g.drawString(font, "adv=" + advContracts.size() + " slots=" + slots.size()
-                        + " r1=" + __dbg[0] + " r2=" + __dbg[1] + " r3=" + __dbg[2]
-                        + " W=" + contentW + " gw=" + gridW + " sx=" + (int) scrollX,
-                pageX + 118, bottomY + 11, GuiTheme.C_TEXT_DIM, false);
+        g.drawString(font, hint, barX, barY + 9, hintColor, false);
 
         // 确认
         int gx = pageX + pageW - 76;
@@ -657,6 +678,38 @@ public class MenuContractScreen extends Screen {
             }
         }
         return null;
+    }
+
+    /** 当前已选风险分（正负都算，支援扣分） */
+    private int currentScore() {
+        int s = 0;
+        for (String id : selected) {
+            Contract c = ContractRegistry.byId(id);
+            if (c != null) s += c.score();
+        }
+        return s;
+    }
+
+    /**
+     * 规则锁：进阶未解锁 / 新约未解锁 → 卡片变灰不可选。
+     * 分数上限不参与"变灰"，因为那只影响能否加上去，卡片本身还是可点的（会弹提示）。
+     */
+    private boolean isRuleLocked(Contract c) {
+        if (selected.contains(c.id())) return false;
+        if (ContractRegistry.isAdv(c.effect())
+                && !ContractRegistry.advUnlocked(currentScore())) return true;
+        if (ContractRegistry.isNewPact(c.effect())
+                && !ContractRegistry.newPactUnlocked(selected)) return true;
+        return false;
+    }
+
+    /** 底部临时提示（2 秒后消失） */
+    private String flashMsg = null;
+    private long flashUntil = 0L;
+
+    private void flash(String msg) {
+        flashMsg = msg;
+        flashUntil = System.currentTimeMillis() + 2000L;
     }
 
     /** 取某 tier 的第 k 个单档词条（可能为 null） */
@@ -771,6 +824,29 @@ public class MenuContractScreen extends Screen {
             if (c != null) {
                 if (button == 0) {
                     if (isGroupLocked(c)) return true;
+
+                    boolean adding = !selected.contains(c.id());
+
+                    // ---- 规则 2：进阶系统需要 520 分才能选择 ----
+                    if (adding && ContractRegistry.isAdv(c.effect())
+                            && !ContractRegistry.advUnlocked(currentScore())) {
+                        flash("需要 " + ContractRegistry.ADV_UNLOCK_SCORE + " 分才能解锁进阶系统");
+                        return true;
+                    }
+
+                    // ---- 规则 3：进阶词条全部选完，才能选新约词条 ----
+                    if (adding && ContractRegistry.isNewPact(c.effect())
+                            && !ContractRegistry.newPactUnlocked(selected)) {
+                        flash("请先选完所有进阶词条");
+                        return true;
+                    }
+
+                    // ---- 规则 1：总分不能超过 980 ----
+                    if (adding && currentScore() + c.score() > ContractRegistry.SCORE_CAP) {
+                        flash("风险分已达上限 " + ContractRegistry.SCORE_CAP);
+                        return true;
+                    }
+
                     if (!selected.add(c.id())) selected.remove(c.id());
                 } else if (button == 1) {
                     selected.remove(c.id());
