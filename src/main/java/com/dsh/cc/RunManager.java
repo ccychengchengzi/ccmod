@@ -176,6 +176,10 @@ public final class RunManager {
             case FLESH -> addMod(p, Attributes.MAX_HEALTH, c, c.value() - 1.0);
             case BLUNT -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);
             case SLOW -> addMod(p, Attributes.MOVEMENT_SPEED, c, c.value() - 1.0);
+            // ---- 支援（第二批）----
+            case SUP_BLADE -> addMod(p, Attributes.ATTACK_DAMAGE, c, c.value() - 1.0);      // ×3 攻击
+            case SUP_GUARD -> addArmor(p, c, 20.0);                                          // +20 护甲
+            case SUP_HASTE -> addMod(p, Attributes.MOVEMENT_SPEED, c, c.value() - 1.0);      // ×2 移速
             // 以下效果由事件或 tick 处理，这里只处理需要补血/补物品的
             case SUP_FOOD -> grantFood(p, c);
             case SUP_GEAR -> grantGear(p);
@@ -203,6 +207,10 @@ public final class RunManager {
             case FLESH -> removeMod(p, Attributes.MAX_HEALTH, c);
             case BLUNT -> removeMod(p, Attributes.ATTACK_DAMAGE, c);
             case SLOW -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
+            // ---- 支援（第二批）----
+            case SUP_BLADE -> removeMod(p, Attributes.ATTACK_DAMAGE, c);
+            case SUP_GUARD -> removeArmor(p, c);
+            case SUP_HASTE -> removeMod(p, Attributes.MOVEMENT_SPEED, c);
             case ADV_PLAYER -> removeMod(p, Attributes.MAX_HEALTH, c);
             default -> { }
         }
@@ -251,6 +259,27 @@ public final class RunManager {
         clearMobEffects(p);
         float max = p.getMaxHealth();
         if (p.getHealth() > max) p.setHealth(max);
+    }
+
+    /** 加法修饰符（护甲用：+20 而不是 ×21） */
+    private static void addArmor(Player p, Contract c, double amount) {
+        AttributeInstance inst = p.getAttribute(Attributes.ARMOR);
+        if (inst == null) return;
+        UUID id = uuidOf(c.id());
+        AttributeModifier cur = inst.getModifier(id);
+        if (cur != null && Math.abs(cur.getAmount() - amount) < 1e-6
+                && cur.getOperation() == AttributeModifier.Operation.ADDITION) {
+            return;
+        }
+        if (cur != null) inst.removeModifier(id);
+        inst.addPermanentModifier(new AttributeModifier(id, "cc:" + c.id(), amount,
+                AttributeModifier.Operation.ADDITION));
+    }
+
+    /** 加法修饰符（护甲用：+20 而不是 ×21） */
+    private static void removeArmor(Player p, Contract c) {
+        AttributeInstance inst = p.getAttribute(Attributes.ARMOR);
+        if (inst != null) inst.removeModifier(uuidOf(c.id()));
     }
 
     private static void addMod(Player p, Attribute attr, Contract c, double amount) {
