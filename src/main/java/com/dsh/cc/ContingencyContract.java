@@ -98,6 +98,15 @@ public final class ContingencyContract {
                 LOG.warn("[危机合约] render distance unavailable: {}", t.toString());
             }
 
+            // 进世界后把主菜单选的词条提交给服务端（否则服务端永远收不到）
+            try {
+                Class<?> sub = Class.forName("com.dsh.cc.client.ClientContractSubmitter");
+                NeoForge.EVENT_BUS.register(sub);
+                LOG.info("[危机合约] contract submitter registered");
+            } catch (Throwable t) {
+                LOG.warn("[危机合约] contract submitter unavailable: {}", t.toString());
+            }
+
             // 在「创建新世界」界面加「合约」按钮
             try {
                 Class<?> hook = Class.forName("com.dsh.cc.client.CreateWorldHook");
