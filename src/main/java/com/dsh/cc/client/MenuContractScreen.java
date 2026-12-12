@@ -160,6 +160,27 @@ public class MenuContractScreen extends Screen {
             }
         }
 
+        // ---- 扩展词条按 group 聚合排序：同一属性的词条必须相邻成列 ----
+        if (!advContracts.isEmpty()) {
+            advContracts.sort((a, b) -> {
+                String ga = a.group() != null ? a.group() : a.id();
+                String gb = b.group() != null ? b.group() : b.id();
+                int c = ga.compareTo(gb);
+                if (c != 0) return c;
+                return Integer.compare(a.score(), b.score());   // 同组内按档位从低到高
+            });
+            extGroups.clear();
+            extByGroup.clear();
+            for (Contract c : advContracts) {
+                String eg = c.group() != null ? c.group() : c.id();
+                int sameCount = 0;
+                for (String exist : extGroups) if (exist.startsWith(eg + "@")) sameCount++;
+                String key = eg + "@" + sameCount;
+                extGroups.add(key);
+                extByGroup.put(key, c);
+            }
+        }
+
         // ---- 几何 ----
         pageX = GuiTheme.MARGIN;
         pageY = GuiTheme.MARGIN;
