@@ -34,6 +34,9 @@ public final class ClientRunState {
     /** 服务端 lastSyncTick，用于判断数据是否新鲜（可选） */
     private static int lastScore = 0;
 
+    /** 发育期内是否仍处于"未生效"状态 */
+    private static boolean grace = false;
+
     // ======================= 同步入口 =======================
 
     /** 服务端推送时调用。必须在客户端主线程执行。 */
@@ -44,17 +47,29 @@ public final class ClientRunState {
         ClientRunState.lastScore = score;
     }
 
+    /** 服务端推送发育期状态 */
+    public static void setGrace(boolean inGrace) {
+        ClientRunState.grace = inGrace;
+    }
+
     public static void clearAll() {
         IDS.clear();
         active = false;
         lastScore = 0;
+        grace = false;
     }
 
     // ======================= 查询（与 RunManager 同签名）=======================
 
-    /** 发育期内视为无效（与服务端保持一致：发育期由服务端推送 active 控制） */
+    /**
+     * 是否处于发育期。
+     *
+     * 与服务端 GracePeriod.inGrace() 保持一致：只由服务端推送的 grace 标志决定，
+     * 不能用 "active 为 false 且有关约" 来推断（那是错的：active 表示"行动是否开始"，
+     * 和发育期是两件事）。
+     */
     public static boolean inGrace() {
-        return !active && !IDS.isEmpty();
+        return grace;
     }
 
     public static boolean has(Effect effect) {
