@@ -163,14 +163,22 @@ public final class MobEvents {
      */
     private static void applyAttributes(Player player, Mob mob) {
         // ---- 生命 ----
+        // Boss（末影龙/凋灵）的血量基数本来就高，再叠精锐×进阶会撞上原版 1024 上限，
+        // 所以对 Boss 的倍率做压缩：倍率的"超出 1 的部分"打 5 折。
+        //   普通怪 精锐III+进阶 = ×6.0
+        //   Boss   精锐III+进阶 = 1 + (6.0-1)×0.5 = ×3.5  → 200 × 1.5(龙威) × 3.5 = 1050 → 钳到 1024
+        boolean boss = isBoss(mob);
+
         double hpMul = RunManager.multiplier(player, Effect.ENEMY_HP);
         if (RunManager.has(player, Effect.ADV_HP_ATK)) hpMul *= 2.0;
         if (isElite(mob)) hpMul *= 1.5;
+        if (boss) hpMul = 1.0 + (hpMul - 1.0) * 0.5;
         setModifier(mob, Attributes.MAX_HEALTH, "ehp", hpMul - 1.0, false);
 
         // ---- 攻击 ----
         double atkMul = RunManager.multiplier(player, Effect.ENEMY_ATK);
         if (RunManager.has(player, Effect.ADV_HP_ATK)) atkMul *= 2.0;
+        if (boss) atkMul = 1.0 + (atkMul - 1.0) * 0.5;
         setModifier(mob, Attributes.ATTACK_DAMAGE, "eatk", atkMul - 1.0, false);
 
         // ---- 移速 ----
@@ -181,6 +189,12 @@ public final class MobEvents {
         ContractRegistry.Contract armorC = RunManager.firstOf(player, Effect.ENEMY_ARMOR);
         double armorAdd = (armorC != null) ? armorC.value() : 0.0;
         setModifier(mob, Attributes.ARMOR, "earmor", armorAdd, true);
+    }
+
+    /** 是否 Boss 级实体（末影龙 / 凋灵） */
+    private static boolean isBoss(Mob mob) {
+        return mob instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon
+                || mob instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
     }
 
     // ======================= 精英 =======================
@@ -243,21 +257,23 @@ public final class MobEvents {
         UUID id = UUID.nameUUIDFromBytes(("cc:" + tag).getBytes(StandardCharsets.UTF_8));
         AttributeModifier cur = inst.getModifier(id);
 
+        // 与 RunManager 保持一致：乘法用 MULTIPLY_TOTAL（逐个相乘），
+        // 这样多个乘法来源（精锐 × 进阶 × 精英）叠加时结果始终为正，也不会互相抵消。
+        AttributeModifier.Operation want = additive
+                ? AttributeModifier.Operation.ADDITION
+                : AttributeModifier.Operation.MULTIPLY_TOTAL;
+
         if (Math.abs(amount) < 1e-9) {
             if (cur != null) inst.removeModifier(id);
             return;
         }
         if (cur != null) {
-            if (Math.abs(cur.getAmount() - amount) < 1e-6
-                    && cur.getOperation() == (additive ? AttributeModifier.Operation.ADDITION
-                                                       : AttributeModifier.Operation.MULTIPLY_BASE)) {
+            if (Math.abs(cur.getAmount() - amount) < 1e-6 && cur.getOperation() == want) {
                 return;   // 已经是目标值
             }
             inst.removeModifier(id);
         }
-        inst.addPermanentModifier(new AttributeModifier(id, "cc:" + tag, amount,
-                additive ? AttributeModifier.Operation.ADDITION
-                         : AttributeModifier.Operation.MULTIPLY_BASE));
+        inst.addPermanentModifier(new AttributeModifier(id, "cc:" + tag, amount, want));
     }
 
     public static boolean isElite(LivingEntity e) {
