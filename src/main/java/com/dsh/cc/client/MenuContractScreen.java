@@ -372,8 +372,8 @@ public class MenuContractScreen extends Screen {
                 int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
                 if (tierKey > 0) {
                     int c2 = extBase + 1;   // 跳过 ||| 占的 1 列
-                    for (String g : extGroups) {
-                        Contract ac = extByGroup.get(g + "#" + tierKey);
+                    for (String grp : extGroups) {
+                        Contract ac = extByGroup.get(grp + "#" + tierKey);
                         if (ac != null) drawCard(g, font, ac, baseX + c2 * perCard, y, mx, my, ri, c2);
                         c2++;
                     }
