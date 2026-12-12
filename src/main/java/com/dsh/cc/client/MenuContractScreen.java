@@ -54,8 +54,10 @@ public class MenuContractScreen extends Screen {
     private static final String[] TABS = {"全部", "危机", "支援"};
 
     private final List<Slot> slots = new ArrayList<>();
-    /** 单档词条的"堆叠列"：每列同一行最多放 2 个词条 */
-    private final List<Slot> stackSlots = new ArrayList<>();
+    /** 单档词条：tier(0~3) → 该档位的词条列表（第 k 个固定在第 k 列） */
+    private final java.util.Map<Integer, List<Contract>> singleByTier = new java.util.LinkedHashMap<>();
+    /** 单档词条占用的列数 */
+    private int maxSingleCols = 0;
     private final List<Row> rows = new ArrayList<>();
     private final Set<String> selected = new LinkedHashSet<>();
     /** 进阶词条（0 分，显示在 2 分行末尾） */
@@ -109,7 +111,7 @@ public class MenuContractScreen extends Screen {
         extGroups.clear();
         extByGroup.clear();
         slots.clear();
-        stackSlots.clear();
+        singleByTier.clear();
         rows.clear();
         for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));
@@ -172,33 +174,20 @@ public class MenuContractScreen extends Screen {
             slots.add(s);
         }
 
-        // ---- 3. 单档词条按分数分到行，同一列纵向最多堆 2 个 ----
-        // 语义：一个"堆叠列"占据 1 个卡片位，纵向放 2 个同分数的词条
-        Map<Integer, List<Contract>> byScore = new LinkedHashMap<>();
-        for (int tier = 0; tier <= 3; tier++) byScore.put(tier, new ArrayList<>());
+        // ---- 3. 单档词条：按 tier 分组，每个 tier 一个列表（列内纵向排列）----
+        // 规则：同样的 tier，第 k 个词条固定在第 k 列，保证跨行严格对齐
+        singleByTier.clear();
+        for (int tier = 0; tier <= 3; tier++) singleByTier.put(tier, new ArrayList<>());
         for (Contract c : singles) {
             int sc = (c.isSupport() || c.score() < 0) ? 0
                     : Math.max(1, Math.min(3, c.score() / 10));
-            byScore.get(sc).add(c);
+            singleByTier.get(sc).add(c);
         }
 
-        // 每个堆叠列：占据 1 列宽，纵向最多 2 个（上下各一半高）
-        // 注意：一个 StackColumn 只服务于一个 tier，所以 tiers 的列数取最大值
-        int maxStackCols = 0;
+        // 单档词条需要的最大列数
+        maxSingleCols = 0;
         for (int tier = 0; tier <= 3; tier++) {
-            List<Contract> list = byScore.get(tier);
-            maxStackCols = Math.max(maxStackCols, (list.size() + 1) / 2);
-        }
-        // 建 maxStackCols 个堆叠列，每个列分别承载各 tier 的对应配对
-        for (int c = 0; c < maxStackCols; c++) {
-            Slot st = new Slot(null);
-            for (int tier = 0; tier <= 3; tier++) {
-                List<Contract> list = byScore.get(tier);
-                int i = c * 2;
-                if (i < list.size()) st.byScore[tier] = list.get(i);
-                if (i + 1 < list.size()) st.stackSecond[tier] = list.get(i + 1);
-            }
-            stackSlots.add(st);
+            maxSingleCols = Math.max(maxSingleCols, singleByTier.get(tier).size());
         }
 
         // ---- 4. 进阶：||| 右侧，按 group 聚合，每条占一列 ----
@@ -247,24 +236,15 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
-        // 列数 = 互斥组列 + 单档配对列(按最大行算) + (||| 1 列) + 进阶列
+        // 列数 = 互斥组列 + 单档词条列 + (||| 1 列) + 进阶列
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxSingleCols = 0;
-        for (int tier = 0; tier <= 3; tier++) {
-            int cnt = 0;
-            for (Slot st : stackSlots) {
-                if (st.byScore[tier] != null) cnt++;
-                if (st.stackSecond[tier] != null) cnt++;
-            }
-            maxSingleCols = Math.max(maxSingleCols, (cnt + 1) / 2);
-        }
         int maxCols = slots.size() + maxSingleCols;
         if (!advContracts.isEmpty()) {
             maxCols += 1 + extGroups.size();   // ||| 分隔 + 进阶各列
         }
         contentW = maxCols * perCard;
-        com.dsh.cc.ContingencyContract.LOG.info("[CC] groups={} stacks={} adv={} maxCols={} contentW={} gridW={}",
-                slots.size(), stackSlots.size(), advContracts.size(), maxCols, contentW, gridW);
+        com.dsh.cc.ContingencyContract.LOG.info("[CC] groups={} singles={} adv={} maxCols={} contentW={} gridW={}",
+                slots.size(), maxSingleCols, advContracts.size(), maxCols, contentW, gridW);
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
         scrollX = clampX(scrollX);
@@ -423,31 +403,13 @@ public class MenuContractScreen extends Screen {
                 col++;
             }
 
-            // ===== 2) 单档词条堆叠列 =====
-            // 每一行独立排布：本行所有 tier 级的单档词条，两两配对成列
-            // （不再让各 tier 共用列号，避免"10 分档只有 1 列、20 分档有 6 列"导致的错位）
-            List<Contract> rowSingles = new ArrayList<>();
-            for (Slot st : stackSlots) {
-                Contract c1 = st.byScore[row.tier];
-                Contract c2 = st.stackSecond[row.tier];
-                if (c1 != null) rowSingles.add(c1);
-                if (c2 != null) rowSingles.add(c2);
-            }
-            for (int i = 0; i < rowSingles.size(); i += 2) {
-                Contract c1 = rowSingles.get(i);
-                Contract c2 = (i + 1 < rowSingles.size()) ? rowSingles.get(i + 1) : null;
-                int x0 = baseX + col * perCard;
-
-                if (c2 != null) {
-                    // 两个都有：上下各占半高，共占 1 列
-                    int halfH = (GuiTheme.CARD_H - 2) / 2;
-                    drawCardSized(g, font, c1, x0, y, GuiTheme.CARD_W, halfH, mx, my, ri, col);
-                    drawCardSized(g, font, c2, x0, y + halfH + 2, GuiTheme.CARD_W,
-                            GuiTheme.CARD_H - halfH - 2, mx, my, ri, col);
-                } else {
-                    drawCard(g, font, c1, x0, y, mx, my, ri, col);
-                }
-                col += 1;
+            // ===== 2) 单档词条列 =====
+            // 按"列"组织：第 k 列固定存放各 tier 的第 k 个词条（每个 tier 一列一个）
+            // 这样不同行的卡片严格对齐在同一 x 位置
+            for (int k = 0; k < maxSingleCols; k++) {
+                Contract c = singleAt(row.tier, k);
+                if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
+                col++;
             }
 
             // ===== 3) 进阶区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
@@ -662,21 +624,11 @@ public class MenuContractScreen extends Screen {
         }
         int idx = col - slots.size();
 
-        // 2) 单档词条：本行按两两配对成列，每列最多 2 个
-        List<Contract> rowSingles = new ArrayList<>();
-        for (Slot st : stackSlots) {
-            Contract c1 = st.byScore[row.tier];
-            Contract c2 = st.stackSecond[row.tier];
-            if (c1 != null) rowSingles.add(c1);
-            if (c2 != null) rowSingles.add(c2);
+        // 2) 单档词条列：第 k 列对应各 tier 的第 k 个
+        if (idx < maxSingleCols) {
+            return singleAt(row.tier, idx);
         }
-        int singleCols = (rowSingles.size() + 1) / 2;
-        if (idx < singleCols) {
-            int i = idx * 2;
-            // hover 时优先返回上半（第一个）
-            return rowSingles.get(i);
-        }
-        idx -= singleCols;
+        idx -= maxSingleCols;
 
         // 3) 进阶区
         if (!extGroups.isEmpty()) {
@@ -688,6 +640,13 @@ public class MenuContractScreen extends Screen {
             }
         }
         return null;
+    }
+
+    /** 取某 tier 的第 k 个单档词条（可能为 null） */
+    private Contract singleAt(int tier, int k) {
+        List<Contract> list = singleByTier.get(tier);
+        if (list == null || k < 0 || k >= list.size()) return null;
+        return list.get(k);
     }
 
 
