@@ -55,7 +55,7 @@ public class MenuContractScreen extends Screen {
     private final Set<String> selected = new LinkedHashSet<>();
     /** 进阶词条（0 分，显示在 2 分行末尾） */
     private final List<Contract> advContracts = new ArrayList<>();
-    /** 扩展词条：按 group 分列，key = group + "#" + 分数档(20/30) */
+    /** 扩展词条：每条一列，key = group + "@" + 序号（同 group 连续排列，各自占用独立列） */
     private final List<String> extGroups = new ArrayList<>();
     private final java.util.Map<String, Contract> extByGroup = new java.util.LinkedHashMap<>();
 
@@ -131,15 +131,17 @@ public class MenuContractScreen extends Screen {
             int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
             boolean isSup = c.isSupport() || c.score() < 0;
 
-            // 进阶词条单独收集，放到 2 分行末尾
+            // 进阶/扩展词条单独收集，放到 ||| 右侧
             if (isExt(c.effect())) {
                 advContracts.add(c);
-                // 按 group 分列：每组只出现一次，档位 20/30（50 归到 30）
+                // 按 group 分列：同一 group 的不同档位各占一列（用序号区分，避免档位相同的互相覆盖）
                 String eg = c.group();
                 if (eg == null) eg = c.id();
-                if (!extGroups.contains(eg)) extGroups.add(eg);
-                int tierKey = (c.score() >= 50) ? 30 : (c.score() >= 30) ? 30 : 20;
-                extByGroup.putIfAbsent(eg + "#" + tierKey, c);
+                int sameCount = 0;
+                for (String exist : extGroups) if (exist.startsWith(eg + "@")) sameCount++;
+                String key = eg + "@" + sameCount;
+                extGroups.add(key);
+                extByGroup.put(key, c);
                 continue;
             }
 
@@ -358,8 +360,8 @@ public class MenuContractScreen extends Screen {
                 col++;
             }
 
-            // 扩展词条区：||| + 紫色徽章，之后按 group 分列（每列最多 2 档）
-            if (ri >= 1 && !advContracts.isEmpty()) {
+            // 扩展词条区：||| 分隔 + 紫色徽章，之后每条各占一列（同一 group 连续排列）
+            if (ri >= 1 && !extGroups.isEmpty()) {
                 int extBase = slots.size() + row.fallback.size();
 
                 if (ri == 1) {
@@ -369,14 +371,17 @@ public class MenuContractScreen extends Screen {
                             0, 0, 16, 16, 16, 16);
                 }
 
-                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
-                if (tierKey > 0) {
-                    int c2 = extBase + 1;   // 跳过 ||| 占的 1 列
-                    for (String grp : extGroups) {
-                        Contract ac = extByGroup.get(grp + "#" + tierKey);
-                        if (ac != null) drawCard(g, font, ac, baseX + c2 * perCard, y, mx, my, ri, c2);
-                        c2++;
+                // 每个扩展词条一条独立列，只在其自身档位的行显示
+                int c2 = extBase + 1;   // 跳过 ||| 占的 1 列
+                for (String key : extGroups) {
+                    Contract ac = extByGroup.get(key);
+                    if (ac != null) {
+                        int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
+                        if (cardTier == ri) {
+                            drawCard(g, font, ac, baseX + c2 * perCard, y, mx, my, ri, c2);
+                        }
                     }
+                    c2++;
                 }
             }
         }
@@ -562,13 +567,16 @@ public class MenuContractScreen extends Screen {
         if (fbIdx < row.fallback.size()) return row.fallback.get(fbIdx);
 
         // 再看扩展区
-        if (ri >= 1 && !advContracts.isEmpty()) {
+        if (ri >= 1 && !extGroups.isEmpty()) {
             int extBase = slots.size() + row.fallback.size();
             if (col == extBase) return null;              // ||| 占位
             int gi = col - extBase - 1;
             if (gi >= 0 && gi < extGroups.size()) {
-                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
-                if (tierKey > 0) return extByGroup.get(extGroups.get(gi) + "#" + tierKey);
+                Contract ac = extByGroup.get(extGroups.get(gi));
+                if (ac != null) {
+                    int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
+                    return (cardTier == ri) ? ac : null;
+                }
             }
         }
         return null;
