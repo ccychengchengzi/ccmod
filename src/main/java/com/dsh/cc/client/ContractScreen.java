@@ -74,6 +74,10 @@ public class ContractScreen extends Screen {
     /** 左侧按钮的绘制坐标缓存（render 时写入，mouseClicked 复用） */
     private int leftBtnX, leftBtnY, leftBtnW = 0, leftBtnH = 14;
 
+    /** 临时提示（规则拦截时显示 2 秒） */
+    private String hintMsg = null;
+    private long hintUntil = 0L;
+
     public ContractScreen() {
         super(Component.literal("危机合约"));
     }
@@ -474,10 +478,37 @@ public class ContractScreen extends Screen {
             g.drawString(font, "尚未选择", hx, bottomY + 10, GuiTheme.C_TEXT_DIM, false);
         }
 
-        // 总计
+        // 规则提示 / 解锁状态（画在已选图标右侧，总计左侧）
         int tier = GuiTheme.scoreTier(run.score());
         String sc = String.valueOf(run.score());
         int tx = bx + bw - 76;
+
+        String hint = null;
+        int hintColor = GuiTheme.C_TEXT_DIM;
+        if (hintMsg != null && System.currentTimeMillis() < hintUntil) {
+            hint = hintMsg;
+            hintColor = 0xFFFF6B6B;
+        } else {
+            int cur = run.score();
+            if (!ContractRegistry.advUnlocked(cur)) {
+                hint = "进阶 " + (ContractRegistry.ADV_UNLOCK_SCORE - cur) + " 分后解锁";
+            } else if (!ContractRegistry.newPactUnlocked(run.ids)) {
+                hint = "进阶已解锁 · 选完进阶开放新约";
+                hintColor = 0xFFE8B04B;
+            } else {
+                hint = "进阶已解锁 · 新约已开放";
+                hintColor = 0xFF7EC8FF;
+            }
+        }
+        if (hint != null) {
+            int hx2 = bx + 4 + 8 * 18 + 6;
+            int avail = tx - hx2 - 4;
+            if (avail > 30) {
+                if (font.width(hint) > avail) hint = font.plainSubstrByWidth(hint, avail);
+                g.drawString(font, hint, hx2, bottomY + 10, hintColor, false);
+            }
+        }
+
         g.drawString(font, sc, tx, bottomY + 8, GuiTheme.tierColor(tier), true);
 
         // 开始行动（小按钮）
@@ -533,6 +564,30 @@ public class ContractScreen extends Screen {
             Contract c = contractAt(hoveredRow, hoveredCol);
             if (c != null) {
                 if (button == 0) {
+                    boolean adding = !run.ids.contains(c.id());
+                    int cur = run.score();
+
+                    // 规则 2：进阶需 520 分
+                    if (adding && ContractRegistry.isAdv(c.effect())
+                            && !ContractRegistry.advUnlocked(cur)) {
+                        hintMsg = "需要 " + ContractRegistry.ADV_UNLOCK_SCORE + " 分才能解锁进阶系统";
+                        hintUntil = System.currentTimeMillis() + 2000L;
+                        return true;
+                    }
+                    // 规则 3：进阶选完才能选新约
+                    if (adding && ContractRegistry.isNewPact(c.effect())
+                            && !ContractRegistry.newPactUnlocked(run.ids)) {
+                        hintMsg = "请先选完所有进阶词条";
+                        hintUntil = System.currentTimeMillis() + 2000L;
+                        return true;
+                    }
+                    // 规则 1：总分不超 980
+                    if (adding && cur + c.score() > ContractRegistry.SCORE_CAP) {
+                        hintMsg = "风险分已达上限 " + ContractRegistry.SCORE_CAP;
+                        hintUntil = System.currentTimeMillis() + 2000L;
+                        return true;
+                    }
+
                     // 通过命令让服务端真正应用效果（客户端改属性是无效的）
                     sendCommand(mc, "cc select " + c.id());
                     RunManager.select(mc.player, c.id());
