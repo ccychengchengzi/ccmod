@@ -37,8 +37,22 @@ public final class MobEvents {
     public static final String ELITE_TAG = "cc_elite";
     public static final String AFFIX_TAG = "cc_affix";
 
-    /** 已按当前词条算过属性的标记 */
-    private static final String DONE_TAG = "cc_attr_done";
+    /** 已按当前词条算过属性的标记（存的是词条指纹，不是布尔值） */
+    private static final String DONE_TAG = "cc_attr_stamp";
+
+    /**
+     * 当前词条指纹。词条变了指纹就变，怪物据此判断是否需要重算。
+     * 用 hash 而不是完整列表，省 NBT 空间。
+     */
+    private static int stampOf(Player player) {
+        if (player == null) return 0;
+        RunManager.Run run = RunManager.get(player);
+        // 只在服务端有意义（客户端的 RUNS 是另一份，但本方法只在服务端被调用）
+        int h = 17;
+        h = h * 31 + (run.active ? 1 : 0);
+        for (String id : run.ids) h = h * 31 + id.hashCode();
+        return h;
+    }
 
     private static final Random RNG = new Random();
 
@@ -75,24 +89,39 @@ public final class MobEvents {
      * 这里每只怪只做一次（cc_attr_done 标记），开销可控。
      */
     public static void ensureAttributes(Mob mob, Player player) {
-        // 每次都检查：词条可能已经变了（玩家刚选完/撤销）
-        if (mob.getPersistentData().getBoolean(DONE_TAG)) return;
         if (GracePeriod.inGrace(player)) return;
+
+        // 词条指纹没变 = 已算过，跳过
+        int stamp = stampOf(player);
+        if (mob.getPersistentData().getInt(DONE_TAG) == stamp && stamp != 0) return;
+
+        float oldMax = mob.getMaxHealth();
+        float oldHp = mob.getHealth();
 
         applyAttributes(player, mob);
         applyElite(player, mob);
         applyHighPressure(player, mob);
         applyHunter(player, mob);
-        mob.getPersistentData().putBoolean(DONE_TAG, true);
+
+        mob.getPersistentData().putInt(DONE_TAG, stamp);
+
+        // 生命上限变大时，按比例把血量也拉上去，避免"满血怪"看起来还是旧血量
+        float newMax = mob.getMaxHealth();
+        if (newMax > oldMax && oldHp > 0) {
+            float ratio = oldHp / oldMax;
+            mob.setHealth(Math.min(newMax, newMax * ratio));
+        } else if (mob.getHealth() > newMax) {
+            mob.setHealth(newMax);
+        }
     }
 
     /**
-     * 词条发生变化时调用：清掉所有怪的"已施加"标记，
+     * 词条发生变化时调用：清掉所有怪的标记，
      * 让它们在下次 tick 时按新词条重新计算属性。
      */
     public static void invalidateAll(Player player) {
+        if (player == null || player.level().isClientSide()) return;
         Level level = player.level();
-        if (level.isClientSide()) return;
         for (Mob mob : level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(128.0D))) {
             mob.getPersistentData().remove(DONE_TAG);
         }
