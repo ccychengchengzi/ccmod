@@ -194,7 +194,12 @@ public final class ContractRegistry {
         return out;
     }
 
-    /** 理论最高风险分（互斥组各取最高档，不含支援负分） */
+    /**
+     * 理论最高风险分（互斥组各取最高档，不含支援负分）。
+     *
+     * 注意：原始可选项总和超过 SCORE_CAP(980)，实际游戏中被封顶在 980。
+     * 这里返回封顶后的值，UI 的进度条 / 难度判定都应该用这个。
+     */
     public static int maxScore() {
         Map<String, Integer> groupMax = new LinkedHashMap<>();
         int sum = 0;
@@ -207,7 +212,72 @@ public final class ContractRegistry {
             }
         }
         for (int v : groupMax.values()) sum += v;
+        return Math.min(sum, SCORE_CAP);
+    }
+
+    /** 未封顶的原始理论总分（用于调试/展示"可选总量"） */
+    public static int rawMaxScore() {
+        Map<String, Integer> groupMax = new LinkedHashMap<>();
+        int sum = 0;
+        for (Contract c : BY_ID.values()) {
+            if (c.isSupport()) continue;
+            if (c.group() != null) {
+                groupMax.merge(c.group(), c.score(), Math::max);
+            } else {
+                sum += c.score();
+            }
+        }
+        for (int v : groupMax.values()) sum += v;
         return sum;
+    }
+
+    // =====================================================================
+    // 分数上限与进阶解锁规则
+    // =====================================================================
+
+    /** 风险分上限：任何时候已选分数不能超过此值 */
+    public static final int SCORE_CAP = 980;
+
+    /** 解锁进阶系统的门槛：风险分达到后，进阶词条才可选 */
+    public static final int ADV_UNLOCK_SCORE = 520;
+
+    /**
+     * 进阶是否已解锁（已选分数 >= 520）。
+     * 注意：进阶 I / II 本身是 0 分，选了不影响总分。
+     */
+    public static boolean advUnlocked(int currentScore) {
+        return currentScore >= ADV_UNLOCK_SCORE;
+    }
+
+    /**
+     * 新约（扩展）词条是否已解锁。
+     *
+     * 规则：必须先把进阶系统的词条全部选完（进阶 I + 进阶 II），才允许选新约词条。
+     */
+    public static boolean newPactUnlocked(Collection<String> selectedIds) {
+        int advTotal = 0;
+        int advPicked = 0;
+        for (Contract c : BY_ID.values()) {
+            if (isAdv(c.effect())) {
+                advTotal++;
+                if (selectedIds.contains(c.id())) advPicked++;
+            }
+        }
+        return advTotal > 0 && advPicked >= advTotal;
+    }
+
+    /** 是否是"进阶系统"词条（ADV_*） */
+    public static boolean isAdv(Effect e) {
+        return e == Effect.ADV_HP_ATK || e == Effect.ADV_PLAYER;
+    }
+
+    /** 是否是"新约"词条（扩展词条里除进阶以外的部分） */
+    public static boolean isNewPact(Effect e) {
+        return switch (e) {
+            case WEAK_BAG, SMALL_ZOMBIE, SNIPER, FATIGUE_WEAPON,
+                 DRAGON_REVIVE, SHIELD -> true;
+            default -> false;
+        };
     }
 
     /** 合约数量 */
