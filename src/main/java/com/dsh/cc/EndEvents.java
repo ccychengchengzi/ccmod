@@ -41,6 +41,11 @@ public final class EndEvents {
         if (player == null) return;
 
         handleDragonHp(player, dragon);
+
+        // 末影龙也吃通用敌人强化（精锐/狂暴/重甲/疾行/进阶/精英）
+        // 它不是 Enemy 实例，所以 MobTickUnified 的通用分支覆盖不到，这里单独补上
+        MobEvents.ensureAttributes(dragon, player);
+
         handleAdds(player, dragon);
     }
 
@@ -49,18 +54,30 @@ public final class EndEvents {
         AttributeInstance inst = dragon.getAttribute(Attributes.MAX_HEALTH);
         if (inst == null) return;
 
-        boolean want = RunManager.has(player, Effect.DRAGON_HP);
-        boolean has = inst.getModifier(DRAGON_HP_ID) != null;
+        double mult = RunManager.has(player, Effect.DRAGON_HP)
+                ? RunManager.multiplier(player, Effect.DRAGON_HP) : 1.0;
+        double amount = mult - 1.0;
 
-        if (want && !has) {
-            double mult = RunManager.multiplier(player, Effect.DRAGON_HP);
-            inst.addPermanentModifier(new AttributeModifier(
-                    DRAGON_HP_ID, "cc:dragon_hp", mult - 1.0,
-                    AttributeModifier.Operation.MULTIPLY_BASE));
-            dragon.setHealth(dragon.getMaxHealth());
-        } else if (!want && has) {
+        AttributeModifier cur = inst.getModifier(DRAGON_HP_ID);
+        if (Math.abs(amount) < 1e-9) {
+            if (cur != null) inst.removeModifier(DRAGON_HP_ID);
+            return;
+        }
+        // 用 MULTIPLY_TOTAL，与敌人强化词条（精锐/进阶）叠加时逐次相乘，不会互相抵消
+        if (cur != null) {
+            if (Math.abs(cur.getAmount() - amount) < 1e-6
+                    && cur.getOperation() == AttributeModifier.Operation.MULTIPLY_TOTAL) {
+                return;
+            }
             inst.removeModifier(DRAGON_HP_ID);
         }
+        inst.addPermanentModifier(new AttributeModifier(
+                DRAGON_HP_ID, "cc:dragon_hp", amount,
+                AttributeModifier.Operation.MULTIPLY_TOTAL));
+
+        // 上限变大后补满，确保血条显示的是新上限
+        float max = dragon.getMaxHealth();
+        if (dragon.getHealth() < max) dragon.setHealth(max);
     }
 
     // ---- 水晶：龙回血速度 ×2 ----
