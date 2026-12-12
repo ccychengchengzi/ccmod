@@ -157,7 +157,8 @@ public final class RunManager {
         if (!(p instanceof net.minecraft.server.level.ServerPlayer sp)) return;
 
         Run run = get(p);
-        com.dsh.cc.network.ContractSyncMessage.sendTo(sp, run.ids, run.active);
+        com.dsh.cc.network.ContractSyncMessage.sendTo(sp, run.ids, run.active,
+                GracePeriod.inGrace(p) ? GracePeriod.remainingSeconds(p) : 0);
     }
 
     // ======================= 属性修饰符 =======================
