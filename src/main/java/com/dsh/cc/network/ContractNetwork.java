@@ -46,8 +46,10 @@ public final class ContractNetwork {
 
     /** 客户端处理：写入客户端镜像 */
     private static void handleSync(ContractSyncMessage msg, PlayPayloadContext context) {
-        context.workHandler().execute(() ->
-                com.dsh.cc.client.ClientRunState.syncFromServer(msg.ids(), msg.active(), msg.score()));
+        context.workHandler().execute(() -> {
+            com.dsh.cc.client.ClientRunState.syncFromServer(msg.ids(), msg.active(), msg.score());
+            com.dsh.cc.client.ClientRunState.setGrace(msg.graceSeconds() > 0);
+        });
     }
 
     /**
