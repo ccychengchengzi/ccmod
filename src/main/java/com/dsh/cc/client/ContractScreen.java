@@ -120,11 +120,14 @@ public class ContractScreen extends Screen {
 
             if (isExt(c.effect())) {
                 advContracts.add(c);
+                // 同一 group 的不同档位各占一列（用序号区分，避免 0 分档互相覆盖）
                 String eg = c.group();
                 if (eg == null) eg = c.id();
-                if (!extGroups.contains(eg)) extGroups.add(eg);
-                int tierKey = (c.score() >= 30) ? 30 : 20;
-                extByGroup.putIfAbsent(eg + "#" + tierKey, c);
+                int sameCount = 0;
+                for (String exist : extGroups) if (exist.startsWith(eg + "@")) sameCount++;
+                String key = eg + "@" + sameCount;
+                extGroups.add(key);
+                extByGroup.put(key, c);
                 continue;
             }
 
@@ -333,7 +336,7 @@ public class ContractScreen extends Screen {
                 col++;
             }
 
-            // 3) 扩展词条区：||| + 紫色徽章，之后按 group 分列
+            // 3) 扩展词条区：||| + 紫色徽章，之后每条各占一列（同 group 连续）
             if (ri >= 1 && !extGroups.isEmpty()) {
                 int extBase = slots.size() + row.fallback.size();
 
@@ -344,17 +347,18 @@ public class ContractScreen extends Screen {
                             0, 0, 16, 16, 16, 16);
                 }
 
-                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
-                if (tierKey > 0) {
-                    int c2 = extBase + 1;
-                    for (String grp : extGroups) {
-                        Contract ac = extByGroup.get(grp + "#" + tierKey);
-                        if (ac != null) {
+                // 每个扩展词条一条独立列，只在其自身档位的行显示
+                int c2 = extBase + 1;
+                for (String key : extGroups) {
+                    Contract ac = extByGroup.get(key);
+                    if (ac != null) {
+                        int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
+                        if (cardTier == ri) {
                             int x = baseX + c2 * perCard;
                             drawCard(g, font, run, ac, x, y, mx, my, ri, c2);
                         }
-                        c2++;
                     }
+                    c2++;
                 }
             }
         }
@@ -386,8 +390,11 @@ public class ContractScreen extends Screen {
             if (col == extBase) return null;
             int gi = col - extBase - 1;
             if (gi >= 0 && gi < extGroups.size()) {
-                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
-                if (tierKey > 0) return extByGroup.get(extGroups.get(gi) + "#" + tierKey);
+                Contract ac = extByGroup.get(extGroups.get(gi));
+                if (ac != null) {
+                    int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
+                    return (cardTier == ri) ? ac : null;
+                }
             }
         }
         return null;
