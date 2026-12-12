@@ -71,6 +71,9 @@ public class ContractScreen extends Screen {
     private int hoveredRow = -1;
     private int hoveredCol = -1;
 
+    /** 左侧按钮的绘制坐标缓存（render 时写入，mouseClicked 复用） */
+    private int leftBtnX, leftBtnY, leftBtnW = 0, leftBtnH = 14;
+
     public ContractScreen() {
         super(Component.literal("危机合约"));
     }
@@ -278,6 +281,12 @@ public class ContractScreen extends Screen {
         int btnW = leftW - 12;
         int btnH = 14;
 
+        // 缓存给 mouseClicked 用，保证点击区域与绘制完全一致
+        leftBtnX = btnX;
+        leftBtnW = btnW;
+        leftBtnH = btnH;
+        leftBtnY = cy;
+
         boolean hEnemy = inRect(mx, my, btnX, cy, btnW, btnH);
         g.fill(btnX, cy, btnX + btnW, cy + btnH, hEnemy ? 0xFF3A2C24 : 0xFF2A2119);
         outline(g, btnX, cy, btnW, btnH, GuiTheme.C_PANEL_EDGE);
@@ -287,7 +296,7 @@ public class ContractScreen extends Screen {
         boolean hMap = inRect(mx, my, btnX, cy, btnW, btnH);
         g.fill(btnX, cy, btnX + btnW, cy + btnH, hMap ? 0xFF3A2C24 : 0xFF2A2119);
         outline(g, btnX, cy, btnW, btnH, GuiTheme.C_PANEL_EDGE);
-        g.drawString(font, "地图预览", btnX + 4, cy + 3, hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
+        g.drawString(font, "地图", btnX + 4, cy + 3, hMap ? GuiTheme.C_TEXT : GuiTheme.C_TEXT_MUTED, false);
 
         // 底部清空
         int cby = leftY + leftH - btnH - 4;
@@ -497,11 +506,11 @@ public class ContractScreen extends Screen {
         if (mc.player == null) return false;
         var run = ClientRunState.view();
 
-        // 左侧按钮（与绘制坐标一致）
-        int btnX = leftX + 6;
-        int btnW = leftW - 12;
-        int btnH = 14;
-        int cy = leftY + 4 + 12 + 20;   // 标题 + 徽章之后
+        // 左侧按钮（使用绘制时缓存的坐标，避免两边算错）
+        int btnX = leftBtnX;
+        int btnW = leftBtnW;
+        int btnH = leftBtnH;
+        int cy = leftBtnY;
         if (inRect(mx, my, btnX, cy, btnW, btnH)) {
             mc.setScreen(new EnemyIntelScreen(this));
             return true;
@@ -729,6 +738,11 @@ public class ContractScreen extends Screen {
             case SUP_TORCH -> "开局获得 " + (int) c.value() + " 个火把";
             case SUP_REVIVE -> "死亡后原地复活一次";
             case SUP_DAY -> "白天时间延长，夜晚更短（支援技能）";
+            // ---- 支援（第二批）----
+            case SUP_BLADE -> "自身攻击力 +200%";
+            case SUP_GUARD -> "自身护甲 +20，受到伤害 -50%";
+            case SUP_HASTE -> "自身移速 +100%，且免疫掉落伤害";
+            case SUP_FORTITUDE -> "生命低于 50% 时获得额外免伤，最多 30%（生命越低免伤越高）";
             default -> "";
         };
     }
