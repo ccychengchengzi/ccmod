@@ -131,6 +131,9 @@ public final class RunManager {
             Contract c = ContractRegistry.byId(id);
             if (c != null) apply(p, c);
         }
+
+        // 玩家词条变了：让附近怪物按新词条重新计算属性
+        MobEvents.invalidateAll(p);
     }
 
     // ======================= 属性修饰符 =======================
