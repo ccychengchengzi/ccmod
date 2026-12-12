@@ -28,11 +28,17 @@ import java.util.UUID;
  * 精英 ELITE          概率出现，额外 ×1.5 生命
  * 高压 HIGH_PRESSURE  随机词缀
  * 猎手 HUNTER         索敌 +50%
+ *
+ * 关键：词条是在进入游戏之后才选的，已存在的怪必须能"补挂"属性，
+ * 否则玩家选完词条后老怪一点变化都没有。见 ensureAttributes / invalidateAll。
  */
 public final class MobEvents {
 
     public static final String ELITE_TAG = "cc_elite";
     public static final String AFFIX_TAG = "cc_affix";
+
+    /** 已按当前词条算过属性的标记 */
+    private static final String DONE_TAG = "cc_attr_done";
 
     private static final Random RNG = new Random();
 
@@ -61,13 +67,39 @@ public final class MobEvents {
         applySwarm(nearest, mob);
     }
 
-    // ======================= 增殖 =======================
+    /**
+     * 为"已经存在"的敌对生物补挂属性。
+     *
+     * 由 MobTickUnified 在怪物 tick 中调用（该事件已注册且稳定）。
+     * 词条是进入游戏之后才选的，只在刷怪时施加会让老怪完全不响应；
+     * 这里每只怪只做一次（cc_attr_done 标记），开销可控。
+     */
+    public static void ensureAttributes(Mob mob, Player player) {
+        // 每次都检查：词条可能已经变了（玩家刚选完/撤销）
+        if (mob.getPersistentData().getBoolean(DONE_TAG)) return;
+        if (GracePeriod.inGrace(player)) return;
+
+        applyAttributes(player, mob);
+        applyElite(player, mob);
+        applyHighPressure(player, mob);
+        applyHunter(player, mob);
+        mob.getPersistentData().putBoolean(DONE_TAG, true);
+    }
 
     /**
-     * 增殖：刷怪时额外生成同类型副本。
-     *   I  1.15 倍 → 15% 概率多 1 只
-     *   III 1.50 倍 → 50% 概率多 1 只
+     * 词条发生变化时调用：清掉所有怪的"已施加"标记，
+     * 让它们在下次 tick 时按新词条重新计算属性。
      */
+    public static void invalidateAll(Player player) {
+        Level level = player.level();
+        if (level.isClientSide()) return;
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(128.0D))) {
+            mob.getPersistentData().remove(DONE_TAG);
+        }
+    }
+
+    // ======================= 增殖 =======================
+
     private static void applySwarm(Player player, Mob mob) {
         var c = RunManager.firstOf(player, Effect.SWARM);
         if (c == null) return;
@@ -76,7 +108,6 @@ public final class MobEvents {
         if (extra <= 0) return;
         if (RNG.nextDouble() >= extra) return;
 
-        // 已复制过的标记，防止连锁复制
         if (mob.getPersistentData().getBoolean("cc_swarm_copy")) return;
 
         var copy = mob.getType().create(mob.level());
@@ -89,53 +120,68 @@ public final class MobEvents {
 
     // ======================= 属性 =======================
 
+    /**
+     * 重新计算并设置敌人属性修饰符。
+     *
+     * 做法：先把本模组加的所有修饰符移除，再按当前词条重新加。
+     * 这样选/取消/换档位都能正确反映，不会叠加残留。
+     */
     private static void applyAttributes(Player player, Mob mob) {
-        double hp = RunManager.multiplier(player, Effect.ENEMY_HP);
-        if (hp != 1.0) add(mob, Attributes.MAX_HEALTH, "ehp", hp - 1.0, false);
+        // ---- 生命 ----
+        double hpMul = RunManager.multiplier(player, Effect.ENEMY_HP);
+        if (RunManager.has(player, Effect.ADV_HP_ATK)) hpMul *= 2.0;
+        if (isElite(mob)) hpMul *= 1.5;
+        setModifier(mob, Attributes.MAX_HEALTH, "ehp", hpMul - 1.0, false);
 
-        double atk = RunManager.multiplier(player, Effect.ENEMY_ATK);
-        if (atk != 1.0) add(mob, Attributes.ATTACK_DAMAGE, "eatk", atk - 1.0, false);
+        // ---- 攻击 ----
+        double atkMul = RunManager.multiplier(player, Effect.ENEMY_ATK);
+        if (RunManager.has(player, Effect.ADV_HP_ATK)) atkMul *= 2.0;
+        setModifier(mob, Attributes.ATTACK_DAMAGE, "eatk", atkMul - 1.0, false);
 
-        double spd = RunManager.multiplier(player, Effect.ENEMY_SPD);
-        if (spd != 1.0) add(mob, Attributes.MOVEMENT_SPEED, "espd", spd - 1.0, false);
+        // ---- 移速 ----
+        double spdMul = RunManager.multiplier(player, Effect.ENEMY_SPD);
+        setModifier(mob, Attributes.MOVEMENT_SPEED, "espd", spdMul - 1.0, false);
 
-        // 重甲：加法 +4 / +8（用档位 value）
-        var armorC = RunManager.firstOf(player, Effect.ENEMY_ARMOR);
-        if (armorC != null) {
-            add(mob, Attributes.ARMOR, "earmor", armorC.value(), true);
-        }
-
-        // 进阶 I：敌方血量 +100%、攻击 +100%
-        if (RunManager.has(player, Effect.ADV_HP_ATK)) {
-            add(mob, Attributes.MAX_HEALTH, "adv_hp", 1.0, false);
-            add(mob, Attributes.ATTACK_DAMAGE, "adv_atk", 1.0, false);
-        }
+        // ---- 护甲（加法，用真实档位）----
+        ContractRegistry.Contract armorC = RunManager.firstOf(player, Effect.ENEMY_ARMOR);
+        double armorAdd = (armorC != null) ? armorC.value() : 0.0;
+        setModifier(mob, Attributes.ARMOR, "earmor", armorAdd, true);
     }
 
     // ======================= 精英 =======================
 
     private static void applyElite(Player player, Mob mob) {
         var c = RunManager.firstOf(player, Effect.ELITE);
-        if (c == null) return;
+        if (c == null) {
+            // 词条取消：清掉精英标记
+            if (mob.getPersistentData().getBoolean(ELITE_TAG)) {
+                mob.getPersistentData().putBoolean(ELITE_TAG, false);
+                mob.setCustomName(null);
+            }
+            return;
+        }
+        if (isElite(mob)) return;
         if (RNG.nextDouble() >= c.value()) return;
-
-        add(mob, Attributes.MAX_HEALTH, "elite_hp", 0.5, false);
 
         mob.getPersistentData().putBoolean(ELITE_TAG, true);
         mob.setCustomName(net.minecraft.network.chat.Component.literal(
-                "§d[精英] " + mob.getDisplayName().getString()));
+                "\u00a7d[\u7cbe\u82f1] " + mob.getDisplayName().getString()));
         mob.setCustomNameVisible(true);
     }
 
     // ======================= 高压 =======================
 
     private static void applyHighPressure(Player player, Mob mob) {
-        if (!RunManager.has(player, Effect.HIGH_PRESSURE)) return;
+        if (!RunManager.has(player, Effect.HIGH_PRESSURE)) {
+            if (mob.getPersistentData().getInt(AFFIX_TAG) != 0) {
+                mob.getPersistentData().putInt(AFFIX_TAG, 0);
+            }
+            return;
+        }
+        if (mob.getPersistentData().getInt(AFFIX_TAG) != 0) return;
 
         int kind = RNG.nextInt(3);
         mob.getPersistentData().putInt(AFFIX_TAG, kind + 1);
-
-        // 词缀只做标记，实际效果在 MobTickUnified / 攻击事件里处理
         //   1 = 烈焰（攻击带火）
         //   2 = 剧毒（攻击带毒）
         //   3 = 蛮力（击退加强）
@@ -144,21 +190,39 @@ public final class MobEvents {
     // ======================= 猎手 =======================
 
     private static void applyHunter(Player player, Mob mob) {
-        if (!RunManager.has(player, Effect.HUNTER)) return;
-        add(mob, Attributes.FOLLOW_RANGE, "hunter", 0.5, false);
+        boolean hunter = RunManager.has(player, Effect.HUNTER);
+        setModifier(mob, Attributes.FOLLOW_RANGE, "hunter", hunter ? 0.5 : 0.0, false);
     }
 
     // ======================= 工具 =======================
 
-    private static void add(LivingEntity entity, Attribute attr, String tag,
-                           double amount, boolean additive) {
+    /**
+     * 设置（或移除）一个属性修饰符。
+     * amount 为 0 时直接移除，避免残留修饰符叠加。
+     */
+    private static void setModifier(LivingEntity entity, Attribute attr, String tag,
+                                    double amount, boolean additive) {
         AttributeInstance inst = entity.getAttribute(attr);
         if (inst == null) return;
+
         UUID id = UUID.nameUUIDFromBytes(("cc:" + tag).getBytes(StandardCharsets.UTF_8));
-        AttributeModifier mod = new AttributeModifier(id, "cc:" + tag, amount,
+        AttributeModifier cur = inst.getModifier(id);
+
+        if (Math.abs(amount) < 1e-9) {
+            if (cur != null) inst.removeModifier(id);
+            return;
+        }
+        if (cur != null) {
+            if (Math.abs(cur.getAmount() - amount) < 1e-6
+                    && cur.getOperation() == (additive ? AttributeModifier.Operation.ADDITION
+                                                       : AttributeModifier.Operation.MULTIPLY_BASE)) {
+                return;   // 已经是目标值
+            }
+            inst.removeModifier(id);
+        }
+        inst.addPermanentModifier(new AttributeModifier(id, "cc:" + tag, amount,
                 additive ? AttributeModifier.Operation.ADDITION
-                         : AttributeModifier.Operation.MULTIPLY_BASE);
-        if (inst.getModifier(id) == null) inst.addPermanentModifier(mod);
+                         : AttributeModifier.Operation.MULTIPLY_BASE));
     }
 
     public static boolean isElite(LivingEntity e) {
