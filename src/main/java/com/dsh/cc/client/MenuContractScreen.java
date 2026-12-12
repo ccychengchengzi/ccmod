@@ -97,6 +97,7 @@ public class MenuContractScreen extends Screen {
 
         try { MouseGrabHelper.ensureGuiCursor(Minecraft.getInstance()); } catch (Throwable ignored) {}
 
+        advContracts.clear();
         slots.clear();
         rows.clear();
         for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
@@ -177,10 +178,14 @@ public class MenuContractScreen extends Screen {
 
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
         int maxCols = slots.size();
-        for (Row r : rows) maxCols = Math.max(maxCols, slots.size() + r.fallback.size());
-        if (!advContracts.isEmpty()) maxCols = Math.max(maxCols, slots.size() + 1 + advContracts.size());
+        for (int __r = 0; __r < rows.size(); __r++) {
+            int __c = slots.size() + rows.get(__r).fallback.size();
+            if (__r == 1 && !advContracts.isEmpty()) __c += 1 + advContracts.size();  // 2 分行末尾
+            if (__c > maxCols) maxCols = __c;
+        }
         contentW = maxCols * perCard;
-        com.dsh.cc.ContingencyContract.LOG.info("[CC] buildSlots: slots={} adv={} contentW={}", slots.size(), advContracts.size(), contentW);
+        com.dsh.cc.ContingencyContract.LOG.info("[CC] buildSlots slots={} adv={} maxCols={} contentW={} gridW={}",
+                slots.size(), advContracts.size(), maxCols, contentW, gridW);
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
         scrollX = clampX(scrollX);
@@ -354,6 +359,23 @@ public class MenuContractScreen extends Screen {
                     drawCard(g, font, ac, baseX + col * perCard, y, mx, my, ri, col);
                     col++;
                 }
+            }
+        }
+
+        // 横向滚动条
+        {
+            float visible = gridW - GuiTheme.LABEL_W - 4;
+            if (contentW > visible) {
+                int barY = gridY + gridH - 4;
+                int barX = gridX + GuiTheme.LABEL_W;
+                int barW = (int) visible - 2;
+                g.fill(barX, barY, barX + barW, barY + 3, 0x40FFFFFF);
+                float ratio = visible / (float) contentW;
+                int thumbW = Math.max(16, (int) (barW * ratio));
+                float maxScr = Math.min(0f, visible - contentW);
+                float p = (maxScr == 0f) ? 0f : (scrollX / maxScr);
+                int thumbX = barX + (int) ((barW - thumbW) * p);
+                g.fill(thumbX, barY, thumbX + thumbW, barY + 3, 0xFFE8B04B);
             }
         }
 
