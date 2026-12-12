@@ -21,8 +21,8 @@ public final class ContingencyContract {
     public ContingencyContract(IEventBus modBus, ModContainer container) {
         ContractRegistry.init();
 
-        // 网络通道注册（1.20.4 的 SimpleChannel 体系，构造期注册一次即可）
-        com.dsh.cc.network.ContractNetwork.register();
+        // 网络通道注册（1.20.4：RegisterPayloadHandlerEvent 挂在 mod bus 上）
+        modBus.addListener(com.dsh.cc.network.ContractNetwork::register);
 
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onLogin);
