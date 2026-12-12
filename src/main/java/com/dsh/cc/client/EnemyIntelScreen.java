@@ -102,6 +102,7 @@ public class EnemyIntelScreen extends Screen {
     private final Screen parent;
     private int pageX, pageY, pageW, pageH;
     private int hoveredIndex = -1;
+    private float scrollY = 0f;
 
     public EnemyIntelScreen(Screen parent) {
         super(Component.literal("敌方情报"));
@@ -146,9 +147,47 @@ public class EnemyIntelScreen extends Screen {
         // ================= 当前生效的敌人强化 =================
         cy = drawActiveEffects(g, font, player, cy);
 
-        // ================= 敌人卡片网格 =================
+        // ================= 敌人卡片网格（可滚动） =================
         hoveredIndex = -1;
+        listTop = cy;
+        listBottom = pageY + pageH - 6;
+
+        // 裁剪，避免卡片画到标题栏/面板外
+        g.enableScissor(pageX + 1, listTop, pageX + pageW - 1, listBottom);
         drawGrid(g, font, player, cy, mouseX, mouseY);
+        g.disableScissor();
+
+        // 滚动条
+        drawScrollbar(g);
+    }
+
+    /** 面板内的列表可视区域 */
+    private int listTop, listBottom;
+
+    /** 内容总高度（渲染时计算，用于滚动） */
+    private int contentHeight;
+
+    private void drawScrollbar(GuiGraphics g) {
+        if (contentHeight <= listBottom - listTop) return;
+        int trackX = pageX + pageW - 5;
+        int trackY = listTop;
+        int trackH = listBottom - listTop;
+        g.fill(trackX, trackY, trackX + 3, trackY + trackH, 0x40FFFFFF);
+
+        float visible = listBottom - listTop;
+        float ratio = visible / (float) contentHeight;
+        int thumbH = Math.max(16, (int) (trackH * ratio));
+        float maxScroll = Math.max(1, contentHeight - visible);
+        int thumbY = trackY + (int) ((trackH - thumbH) * Math.min(1f, scrollY / maxScroll));
+        g.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, 0xFFE8B04B);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double delta) {
+        int visible = listBottom - listTop;
+        float maxScroll = Math.max(0, contentHeight - visible);
+        scrollY = (float) Math.max(0, Math.min(maxScroll, scrollY - delta * 24));
+        return true;
     }
 
     /**
@@ -193,7 +232,7 @@ public class EnemyIntelScreen extends Screen {
         return cy + 16;
     }
 
-    /** 敌人卡片网格：按 敌方/中立/首领 分节显示 */
+    /** 敌人卡片网格：按 敌方/中立/首领 分节显示，支持纵向滚动 */
     private void drawGrid(GuiGraphics g, net.minecraft.client.gui.Font font, Player player,
                           int startY, int mouseX, int mouseY) {
         int cols = Math.max(2, Math.min(4, (pageW - 12) / 130));
@@ -211,11 +250,10 @@ public class EnemyIntelScreen extends Screen {
         }
         boolean hunter = player != null && RunManager.has(player, Effect.HUNTER);
 
-        int y = startY;
+        int y = startY - (int) scrollY;   // 滚动偏移
         int idx = 0;
         for (Kind kind : Kind.values()) {
             // 分节标题
-            if (y + 12 > pageY + pageH - 8) break;
             g.drawString(font, "— " + kind.label + " —", pageX + 6, y, sectionColor(kind), false);
             y += 12;
 
@@ -224,13 +262,15 @@ public class EnemyIntelScreen extends Screen {
                 if (e.kind() != kind) continue;
 
                 int x = pageX + 6 + col * (cardW + 6);
-                if (y + cardH > pageY + pageH - 8) break;
 
-                boolean hover = ContractScreen.inRect(mouseX, mouseY, x, y, cardW, cardH);
-                if (hover) hoveredIndex = idx;
-
-                drawCard(g, font, e, x, y, cardW, cardH, hover,
-                         hpMul, atkMul, spdMul, armorAdd, hunter);
+                // 只画可见范围内的卡（避免越界绘制）
+                if (y + cardH >= listTop - 40 && y <= listBottom + 40) {
+                    boolean hover = ContractScreen.inRect(mouseX, mouseY, x, y, cardW, cardH)
+                            && mouseY >= listTop && mouseY <= listBottom;
+                    if (hover) hoveredIndex = idx;
+                    drawCard(g, font, e, x, y, cardW, cardH, hover,
+                             hpMul, atkMul, spdMul, armorAdd, hunter);
+                }
 
                 idx++;
                 col++;
@@ -240,8 +280,11 @@ public class EnemyIntelScreen extends Screen {
                 }
             }
             if (col != 0) y += cardH + 5;   // 本节余下的半行
-            y += 4;
+            y += 6;
         }
+
+        // 记录内容总高度（供滚动条使用）
+        contentHeight = (y + (int) scrollY) - startY;
     }
 
     private void drawCard(GuiGraphics g, net.minecraft.client.gui.Font font, Enemy e,
