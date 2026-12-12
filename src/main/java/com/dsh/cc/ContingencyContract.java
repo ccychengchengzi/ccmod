@@ -21,6 +21,9 @@ public final class ContingencyContract {
     public ContingencyContract(IEventBus modBus, ModContainer container) {
         ContractRegistry.init();
 
+        // 网络包注册必须挂在 mod bus 上
+        modBus.addListener(com.dsh.cc.network.ContractNetwork::register);
+
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onLogin);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onLogout);
