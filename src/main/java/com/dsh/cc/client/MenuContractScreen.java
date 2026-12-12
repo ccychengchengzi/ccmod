@@ -148,8 +148,16 @@ public class MenuContractScreen extends Screen {
             list.sort((a, b) -> Integer.compare(a.score(), b.score()));
         }
 
+        // 列顺序：按组内最低分排序，低分（容易的）在左边；同分保持注册顺序（稳定排序）
+        List<Map.Entry<String, List<Contract>>> orderedGroups = new ArrayList<>(byGroup.entrySet());
+        orderedGroups.sort((a, b) -> {
+            int minA = a.getValue().stream().mapToInt(Contract::score).min().orElse(0);
+            int minB = b.getValue().stream().mapToInt(Contract::score).min().orElse(0);
+            return Integer.compare(minA, minB);
+        });
+
         // ---- 2. 为每个互斥组建列（一列 = 一个 group）----
-        for (Map.Entry<String, List<Contract>> en : byGroup.entrySet()) {
+        for (Map.Entry<String, List<Contract>> en : orderedGroups) {
             Slot s = new Slot(en.getKey());
             for (Contract c : en.getValue()) {
                 int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
