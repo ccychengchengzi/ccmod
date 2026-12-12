@@ -55,6 +55,9 @@ public class MenuContractScreen extends Screen {
     private final Set<String> selected = new LinkedHashSet<>();
     /** 进阶词条（0 分，显示在 2 分行末尾） */
     private final List<Contract> advContracts = new ArrayList<>();
+    /** 扩展词条：按 group 分列，key = group + "#" + 分数档(20/30) */
+    private final List<String> extGroups = new ArrayList<>();
+    private final java.util.Map<String, Contract> extByGroup = new java.util.LinkedHashMap<>();
 
     private int tabIdx = 0;
 
@@ -98,6 +101,8 @@ public class MenuContractScreen extends Screen {
         try { MouseGrabHelper.ensureGuiCursor(Minecraft.getInstance()); } catch (Throwable ignored) {}
 
         advContracts.clear();
+        extGroups.clear();
+        extByGroup.clear();
         slots.clear();
         rows.clear();
         for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
@@ -129,6 +134,12 @@ public class MenuContractScreen extends Screen {
             // 进阶词条单独收集，放到 2 分行末尾
             if (isExt(c.effect())) {
                 advContracts.add(c);
+                // 按 group 分列：每组只出现一次，档位 20/30（50 归到 30）
+                String eg = c.group();
+                if (eg == null) eg = c.id();
+                if (!extGroups.contains(eg)) extGroups.add(eg);
+                int tierKey = (c.score() >= 50) ? 30 : (c.score() >= 30) ? 30 : 20;
+                extByGroup.putIfAbsent(eg + "#" + tierKey, c);
                 continue;
             }
 
@@ -180,12 +191,12 @@ public class MenuContractScreen extends Screen {
         int maxCols = slots.size();
         for (int __r = 0; __r < rows.size(); __r++) {
             int __c = slots.size() + rows.get(__r).fallback.size();
-            if (__r == 1 && !advContracts.isEmpty()) __c += 1 + advContracts.size();  // 2 分行末尾
+            if (__r >= 1 && __r <= 2 && !extGroups.isEmpty()) __c += 1 + extGroups.size();
             if (__c > maxCols) maxCols = __c;
         }
         contentW = maxCols * perCard;
-        com.dsh.cc.ContingencyContract.LOG.info("[CC] buildSlots slots={} adv={} maxCols={} contentW={} gridW={}",
-                slots.size(), advContracts.size(), maxCols, contentW, gridW);
+        com.dsh.cc.ContingencyContract.LOG.info("[CC] slots={} extGroups={} adv={} maxCols={} contentW={} gridW={}",
+                slots.size(), extGroups.size(), advContracts.size(), maxCols, contentW, gridW);
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
         scrollX = clampX(scrollX);
@@ -347,17 +358,25 @@ public class MenuContractScreen extends Screen {
                 col++;
             }
 
-            // 2 分行末尾：||| + 紫色徽章（合并成一列，避免空隙）
-            if (ri == 1 && !advContracts.isEmpty()) {
-                int sepX2 = baseX + col * perCard;
-                g.drawString(font, "|||", sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
-                g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
-                        0, 0, 16, 16, 16, 16);
-                col++;   // 只占 1 列
+            // 扩展词条区：||| + 紫色徽章，之后按 group 分列（每列最多 2 档）
+            if (ri >= 1 && !advContracts.isEmpty()) {
+                int extBase = slots.size() + row.fallback.size();
 
-                for (Contract ac : advContracts) {
-                    drawCard(g, font, ac, baseX + col * perCard, y, mx, my, ri, col);
-                    col++;
+                if (ri == 1) {
+                    int sepX2 = baseX + extBase * perCard;
+                    g.drawString(font, "|||", sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
+                    g.blit(GuiTheme.DIAMOND_PURPLE, sepX2 + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
+                            0, 0, 16, 16, 16, 16);
+                }
+
+                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
+                if (tierKey > 0) {
+                    int c2 = extBase + 1;   // 跳过 ||| 占的 1 列
+                    for (String g : extGroups) {
+                        Contract ac = extByGroup.get(g + "#" + tierKey);
+                        if (ac != null) drawCard(g, font, ac, baseX + c2 * perCard, y, mx, my, ri, c2);
+                        c2++;
+                    }
                 }
             }
         }
@@ -537,19 +556,24 @@ public class MenuContractScreen extends Screen {
     private Contract contractAt(int ri, int col) {
         Row row = rows.get(ri);
         if (col < slots.size()) return slots.get(col).byScore[row.tier];
-        int idx = col - slots.size();
-        if (idx < 0) return null;
 
-        // 2 分行末尾：advContracts 前面有 1 个 ||| 占位
-        if (ri == 1 && !advContracts.isEmpty()) {
-            if (idx < 1) return null;           // ||| + 徽章 合并为 1 列
-            idx -= 1;
-            if (idx < advContracts.size()) return advContracts.get(idx);
-            idx -= advContracts.size();
+        int fbIdx = col - slots.size();
+        // 先在 fallback 范围内找
+        if (fbIdx < row.fallback.size()) return row.fallback.get(fbIdx);
+
+        // 再看扩展区
+        if (ri >= 1 && !advContracts.isEmpty()) {
+            int extBase = slots.size() + row.fallback.size();
+            if (col == extBase) return null;              // ||| 占位
+            int gi = col - extBase - 1;
+            if (gi >= 0 && gi < extGroups.size()) {
+                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
+                if (tierKey > 0) return extByGroup.get(extGroups.get(gi) + "#" + tierKey);
+            }
         }
-
-        return idx < row.fallback.size() ? row.fallback.get(idx) : null;
+        return null;
     }
+
 
     /** ||| 右侧的扩展词条（含进阶） */
     static boolean isExt(ContractRegistry.Effect e) {
