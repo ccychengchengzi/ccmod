@@ -62,6 +62,9 @@ public final class MobTickUnified {
         }
 
         // ---- 以下仅敌对生物 ----
+        // 已存在的怪补挂词条属性（词条是进游戏后才选的，只在刷怪时施放会漏掉老怪）
+        MobEvents.ensureAttributes(mob, near);
+
         updateFollowRange(mob, RunManager.has(near, Effect.HUNTER));
         updateAttackSpeed(mob, near);
         handleRegen(mob, near, gt);
