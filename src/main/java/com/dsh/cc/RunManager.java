@@ -69,6 +69,11 @@ public final class RunManager {
         return RUNS.computeIfAbsent(keyOf(p), k -> new Run());
     }
 
+    /** 供客户端镜像使用的空 Run 实例（不进入 RUNS，避免污染服务端状态） */
+    public static Run getViewInstance() {
+        return new Run();
+    }
+
     /** 存档标识（同存档内所有玩家相同），供 RunStats 使用 */
     public static int worldKey(Player p) {
         String w = "unknown";
@@ -121,6 +126,8 @@ public final class RunManager {
         run.deaths = 0;
         run.suppliesGranted = false;
         run.reviveUsed = false;
+
+        syncToClient(p);
     }
 
     public static void reapply(Player p) {
@@ -134,6 +141,23 @@ public final class RunManager {
 
         // 玩家词条变了：让附近怪物按新词条重新计算属性
         MobEvents.invalidateAll(p);
+
+        // 关键：把最新的词条推给客户端，否则客户端 UI 永远读不到
+        syncToClient(p);
+    }
+
+    /**
+     * 把当前词条状态同步到该玩家的客户端。
+     *
+     * 客户端与服务端的 RUNS key 不同，客户端自己维护一份镜像（ClientRunState），
+     * 所有客户端 UI / 渲染读那份。
+     */
+    public static void syncToClient(Player p) {
+        if (p.level().isClientSide()) return;
+        if (!(p instanceof net.minecraft.server.level.ServerPlayer sp)) return;
+
+        Run run = get(p);
+        com.dsh.cc.network.ContractNetwork.syncTo(sp, run.ids, run.active);
     }
 
     // ======================= 属性修饰符 =======================
