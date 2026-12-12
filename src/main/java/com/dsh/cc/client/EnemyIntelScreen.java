@@ -183,10 +183,10 @@ public class EnemyIntelScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double delta) {
+    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
         int visible = listBottom - listTop;
         float maxScroll = Math.max(0, contentHeight - visible);
-        scrollY = (float) Math.max(0, Math.min(maxScroll, scrollY - delta * 24));
+        this.scrollY = (float) Math.max(0, Math.min(maxScroll, this.scrollY - scrollY * 24));
         return true;
     }
 
