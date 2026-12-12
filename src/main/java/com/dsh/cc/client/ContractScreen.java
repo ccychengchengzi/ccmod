@@ -347,8 +347,8 @@ public class ContractScreen extends Screen {
                 int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
                 if (tierKey > 0) {
                     int c2 = extBase + 1;
-                    for (String g : extGroups) {
-                        Contract ac = extByGroup.get(g + "#" + tierKey);
+                    for (String grp : extGroups) {
+                        Contract ac = extByGroup.get(grp + "#" + tierKey);
                         if (ac != null) {
                             int x = baseX + c2 * perCard;
                             drawCard(g, font, run, ac, x, y, mx, my, ri, c2);
