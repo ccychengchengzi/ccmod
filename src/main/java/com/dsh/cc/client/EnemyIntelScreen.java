@@ -3,7 +3,6 @@ package com.dsh.cc.client;
 import com.dsh.cc.ContractRegistry;
 import com.dsh.cc.ContractRegistry.Effect;
 import com.dsh.cc.ContractRegistry.Contract;
-import com.dsh.cc.RunManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -192,7 +191,7 @@ public class EnemyIntelScreen extends Screen {
 
     /**
      * 顶部横幅：列出当前生效的敌人强化，并给出实际叠乘后的数值。
-     * 这里必须用 RunManager 的真实查询结果，不能写死。
+     * 这里必须用 ClientRunState 的真实查询结果（服务端已同步过来），不能写死。
      */
     private int drawActiveEffects(GuiGraphics g, net.minecraft.client.gui.Font font, Player player, int cy) {
         if (player == null) {
@@ -200,20 +199,20 @@ public class EnemyIntelScreen extends Screen {
         }
 
         List<String> tags = new ArrayList<>();
-        double hpMul = RunManager.multiplier(player, Effect.ENEMY_HP);
-        double atkMul = RunManager.multiplier(player, Effect.ENEMY_ATK);
-        double spdMul = RunManager.multiplier(player, Effect.ENEMY_SPD);
-        Contract armor = RunManager.firstOf(player, Effect.ENEMY_ARMOR);
+        double hpMul = ClientRunState.multiplier(Effect.ENEMY_HP);
+        double atkMul = ClientRunState.multiplier(Effect.ENEMY_ATK);
+        double spdMul = ClientRunState.multiplier(Effect.ENEMY_SPD);
+        Contract armor = ClientRunState.firstOf(Effect.ENEMY_ARMOR);
 
         if (hpMul != 1.0)  tags.add("生命 ×" + fmt(hpMul));
         if (atkMul != 1.0) tags.add("攻击 ×" + fmt(atkMul));
         if (spdMul != 1.0) tags.add("移速 ×" + fmt(spdMul));
         if (armor != null) tags.add("护甲 +" + (int) armor.value());
-        if (RunManager.has(player, Effect.ADV_HP_ATK)) tags.add("进阶：生命/攻击 ×2");
-        if (RunManager.has(player, Effect.ELITE))      tags.add("精英");
-        if (RunManager.has(player, Effect.HUNTER))     tags.add("猎手");
-        if (RunManager.has(player, Effect.HIGH_PRESSURE)) tags.add("高压");
-        if (RunManager.has(player, Effect.REGEN))      tags.add("充血");
+        if (ClientRunState.has(Effect.ADV_HP_ATK)) tags.add("进阶：生命/攻击 ×2");
+        if (ClientRunState.has(Effect.ELITE))      tags.add("精英");
+        if (ClientRunState.has(Effect.HUNTER))     tags.add("猎手");
+        if (ClientRunState.has(Effect.HIGH_PRESSURE)) tags.add("高压");
+        if (ClientRunState.has(Effect.REGEN))      tags.add("充血");
 
         if (tags.isEmpty()) {
             g.drawString(font, "当前无敌人强化词条", pageX + 6, cy + 1, GuiTheme.C_TEXT_DIM, false);
@@ -240,15 +239,15 @@ public class EnemyIntelScreen extends Screen {
         int cardH = 34;
 
         // 真实生效倍率（一次算好，避免每张卡重复查询）
-        double hpMul  = player == null ? 1.0 : RunManager.multiplier(player, Effect.ENEMY_HP);
-        double atkMul = player == null ? 1.0 : RunManager.multiplier(player, Effect.ENEMY_ATK);
-        double spdMul = player == null ? 1.0 : RunManager.multiplier(player, Effect.ENEMY_SPD);
+        double hpMul  = ClientRunState.multiplier(Effect.ENEMY_HP);
+        double atkMul = ClientRunState.multiplier(Effect.ENEMY_ATK);
+        double spdMul = ClientRunState.multiplier(Effect.ENEMY_SPD);
         int armorAdd  = 0;
         if (player != null) {
-            Contract ac = RunManager.firstOf(player, Effect.ENEMY_ARMOR);
+            Contract ac = ClientRunState.firstOf(Effect.ENEMY_ARMOR);
             if (ac != null) armorAdd = (int) ac.value();
         }
-        boolean hunter = player != null && RunManager.has(player, Effect.HUNTER);
+        boolean hunter = ClientRunState.has(Effect.HUNTER);
 
         int y = startY - (int) scrollY;   // 滚动偏移
         int idx = 0;
