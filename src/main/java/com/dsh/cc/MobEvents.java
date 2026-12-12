@@ -41,17 +41,23 @@ public final class MobEvents {
     private static final String DONE_TAG = "cc_attr_stamp";
 
     /**
-     * 当前词条指纹。词条变了指纹就变，怪物据此判断是否需要重算。
-     * 用 hash 而不是完整列表，省 NBT 空间。
+     * 当前词条指纹。词条变了、或发育期状态变了，指纹就变，怪物据此判断是否需要重算。
+     *
+     * 关键：发育期必须计入指纹！
+     *   否则发育期内标记了一个"已应用"的值，发育期结束后指纹不变，
+     *   怪物会永远跳过重算 —— 这正是"发育期过了词条仍不生效"的原因。
      */
     private static int stampOf(Player player) {
         if (player == null) return 0;
         RunManager.Run run = RunManager.get(player);
-        // 只在服务端有意义（客户端的 RUNS 是另一份，但本方法只在服务端被调用）
+
         int h = 17;
         h = h * 31 + (run.active ? 1 : 0);
+        h = h * 31 + (GracePeriod.inGrace(player) ? 1 : 0);    // ← 发育期纳入指纹
         for (String id : run.ids) h = h * 31 + id.hashCode();
-        return h;
+
+        // 保证不为 0：0 表示"从未计算"
+        return (h == 0) ? 1 : h;
     }
 
     private static final Random RNG = new Random();
