@@ -21,6 +21,9 @@ public final class ContingencyContract {
     public ContingencyContract(IEventBus modBus, ModContainer container) {
         ContractRegistry.init();
 
+        // 突破原版属性上限（MAX_HEALTH 1024 等），失败会安静降级
+        AttributeUncap.apply();
+
         // 网络通道注册（1.20.4：RegisterPayloadHandlerEvent 挂在 mod bus 上）
         modBus.addListener(com.dsh.cc.network.ContractNetwork::register);
 
@@ -30,6 +33,7 @@ public final class ContingencyContract {
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onRespawn);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onClone);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onHurt);
+        NeoForge.EVENT_BUS.addListener(PlayerEvents::onFall);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onFatigueAttack);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onMobHurt);
         NeoForge.EVENT_BUS.addListener(PlayerEvents::onAffixHurt);
