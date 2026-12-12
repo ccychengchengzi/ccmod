@@ -35,8 +35,10 @@ public final class ContractRegistry {
         DRAGON_HP, DRAGON_CRYSTAL, DRAGON_ADDS,
         // --- E 规则 ---
         HARDCORE,
-        // --- S 支援 ---
+        // --- S 支援（负分，降低难度）---
         SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY,
+        // --- S 支援（第二批：战斗类）---
+        SUP_BLADE, SUP_GUARD, SUP_HASTE, SUP_FORTITUDE,
         // --- A 进阶（0 分，同一组互斥）---
         ADV_HP_ATK, ADV_PLAYER,
         // --- X 扩展（||| 右侧，红色）---
@@ -47,7 +49,8 @@ public final class ContractRegistry {
     public record Contract(String id, String name, int score, Effect effect, double value, String group) {
         public boolean isSupport() {
             return switch (effect) {
-                case SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY -> true;
+                case SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY,
+                     SUP_BLADE, SUP_GUARD, SUP_HASTE, SUP_FORTITUDE -> true;
                 default -> false;
             };
         }
@@ -151,6 +154,16 @@ public final class ContractRegistry {
         add("suptorch", "应急储备", -20, Effect.SUP_TORCH, 32, null);
         add("suprevive", "返魂之约", -30, Effect.SUP_REVIVE, 1, "immortal");
         add("dayhelp", "白日", -30, Effect.SUP_DAY, 1, null);
+
+        // ======================= S 支援（第二批：战斗类）=======================
+        // 利剑：自身攻击 +200%（value = 3.0，即最终攻击 = 原值 × 3）
+        add("supblade", "利剑", -30, Effect.SUP_BLADE, 3.00, null);
+        // 防护：护甲 +20，受到伤害 -50%
+        add("supguard", "防护", -30, Effect.SUP_GUARD, 0.50, null);
+        // 疾速：移速 +100%（×2），且免疫掉落伤害
+        add("suphaste", "疾速", -30, Effect.SUP_HASTE, 2.00, null);
+        // 坚忍：生命 <50% 时按血量比例获得最高 30% 免伤（越低免伤越高）
+        add("supfort", "坚忍", -20, Effect.SUP_FORTITUDE, 0.30, null);
 
     // ======================= A 进阶（0 分，不计入风险分）=======================
     add("adv1", "进阶 I", 0, Effect.ADV_HP_ATK, 2.00, "adv");
