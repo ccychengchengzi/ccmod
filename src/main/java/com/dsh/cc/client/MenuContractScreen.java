@@ -148,12 +148,17 @@ public class MenuContractScreen extends Screen {
             list.sort((a, b) -> Integer.compare(a.score(), b.score()));
         }
 
-        // 列顺序：按组内最低分排序，低分（容易的）在左边；同分保持注册顺序（稳定排序）
+        // ---- 列顺序：先按"组内档位数"降序（3 档组 → 2 档组 → 1 档组），
+        //      同档位数的组内部再按最低分升序。
+        //      这样 3 档互斥（I/II/III）的组全部相邻，2 档互斥（I/II）的组也全部相邻。
         List<Map.Entry<String, List<Contract>>> orderedGroups = new ArrayList<>(byGroup.entrySet());
         orderedGroups.sort((a, b) -> {
+            int na = a.getValue().size();
+            int nb = b.getValue().size();
+            if (na != nb) return Integer.compare(nb, na);          // 档位多的排前面（降序）
             int minA = a.getValue().stream().mapToInt(Contract::score).min().orElse(0);
             int minB = b.getValue().stream().mapToInt(Contract::score).min().orElse(0);
-            return Integer.compare(minA, minB);
+            return Integer.compare(minA, minB);                    // 同档位数按最低分升序
         });
 
         // ---- 2. 为每个互斥组建列（一列 = 一个 group）----
@@ -242,9 +247,18 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
-        // 列数 = 互斥组列 + 堆叠列(各 1 列) + (||| 1 列) + 进阶列
+        // 列数 = 互斥组列 + 单档配对列(按最大行算) + (||| 1 列) + 进阶列
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxCols = slots.size() + stackSlots.size();
+        int maxSingleCols = 0;
+        for (int tier = 0; tier <= 3; tier++) {
+            int cnt = 0;
+            for (Slot st : stackSlots) {
+                if (st.byScore[tier] != null) cnt++;
+                if (st.stackSecond[tier] != null) cnt++;
+            }
+            maxSingleCols = Math.max(maxSingleCols, (cnt + 1) / 2);
+        }
+        int maxCols = slots.size() + maxSingleCols;
         if (!advContracts.isEmpty()) {
             maxCols += 1 + extGroups.size();   // ||| 分隔 + 进阶各列
         }
@@ -409,28 +423,36 @@ public class MenuContractScreen extends Screen {
                 col++;
             }
 
-            // ===== 2) 堆叠列：1 列宽，纵向最多 2 个词条（上下半高）=====
+            // ===== 2) 单档词条堆叠列 =====
+            // 每一行独立排布：本行所有 tier 级的单档词条，两两配对成列
+            // （不再让各 tier 共用列号，避免"10 分档只有 1 列、20 分档有 6 列"导致的错位）
+            List<Contract> rowSingles = new ArrayList<>();
             for (Slot st : stackSlots) {
                 Contract c1 = st.byScore[row.tier];
                 Contract c2 = st.stackSecond[row.tier];
+                if (c1 != null) rowSingles.add(c1);
+                if (c2 != null) rowSingles.add(c2);
+            }
+            for (int i = 0; i < rowSingles.size(); i += 2) {
+                Contract c1 = rowSingles.get(i);
+                Contract c2 = (i + 1 < rowSingles.size()) ? rowSingles.get(i + 1) : null;
                 int x0 = baseX + col * perCard;
-                if (c1 != null && c2 != null) {
-                    // 两个都有：上下各占半高
+
+                if (c2 != null) {
+                    // 两个都有：上下各占半高，共占 1 列
                     int halfH = (GuiTheme.CARD_H - 2) / 2;
                     drawCardSized(g, font, c1, x0, y, GuiTheme.CARD_W, halfH, mx, my, ri, col);
                     drawCardSized(g, font, c2, x0, y + halfH + 2, GuiTheme.CARD_W,
                             GuiTheme.CARD_H - halfH - 2, mx, my, ri, col);
-                } else if (c1 != null) {
+                } else {
                     drawCard(g, font, c1, x0, y, mx, my, ri, col);
-                } else if (c2 != null) {
-                    drawCard(g, font, c2, x0, y, mx, my, ri, col);
                 }
-                col += 1;      // 堆叠列只占 1 列宽
+                col += 1;
             }
 
             // ===== 3) 进阶区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
             if (!extGroups.isEmpty()) {
-                int extBase = slots.size() + stackSlots.size();
+                int extBase = col;   // 用本行实际已用列数，保证紧挨着
 
                 if (ri == 1) {
                     int sepX2 = baseX + extBase * perCard;
@@ -640,14 +662,21 @@ public class MenuContractScreen extends Screen {
         }
         int idx = col - slots.size();
 
-        // 2) 堆叠列：每列 1 个槽位宽，纵向可能有 2 个词条（hover 时优先返回第一个）
-        if (idx < stackSlots.size()) {
-            Slot st = stackSlots.get(idx);
+        // 2) 单档词条：本行按两两配对成列，每列最多 2 个
+        List<Contract> rowSingles = new ArrayList<>();
+        for (Slot st : stackSlots) {
             Contract c1 = st.byScore[row.tier];
-            if (c1 != null) return c1;
-            return st.stackSecond[row.tier];
+            Contract c2 = st.stackSecond[row.tier];
+            if (c1 != null) rowSingles.add(c1);
+            if (c2 != null) rowSingles.add(c2);
         }
-        idx -= stackSlots.size();
+        int singleCols = (rowSingles.size() + 1) / 2;
+        if (idx < singleCols) {
+            int i = idx * 2;
+            // hover 时优先返回上半（第一个）
+            return rowSingles.get(i);
+        }
+        idx -= singleCols;
 
         // 3) 进阶区
         if (!extGroups.isEmpty()) {
