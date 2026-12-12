@@ -40,7 +40,10 @@ public class MenuContractScreen extends Screen {
     private static final class Slot {
         final String group;
         final Contract[] byScore = new Contract[4];
+        /** 堆叠列：同一列同一行最多放 2 个词条，这是第二个 */
+        final Contract[] stackSecond = new Contract[4];
         Slot(String group) { this.group = group; }
+        boolean isStack() { return group == null; }
     }
 
     private static final String[] ALIGN_GROUPS =
@@ -51,6 +54,8 @@ public class MenuContractScreen extends Screen {
     private static final String[] TABS = {"全部", "危机", "支援"};
 
     private final List<Slot> slots = new ArrayList<>();
+    /** 单档词条的"堆叠列"：每列同一行最多放 2 个词条 */
+    private final List<Slot> stackSlots = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
     private final Set<String> selected = new LinkedHashSet<>();
     /** 进阶词条（0 分，显示在 2 分行末尾） */
@@ -104,81 +109,100 @@ public class MenuContractScreen extends Screen {
         extGroups.clear();
         extByGroup.clear();
         slots.clear();
+        stackSlots.clear();
         rows.clear();
         for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));
 
         Map<String, Slot> groupSlots = new LinkedHashMap<>();
-        for (String g : ALIGN_GROUPS) {
-            Slot s = new Slot(g);
-            groupSlots.put(g, s);
-            slots.add(s);
-        }
-        // 合约里出现但 ALIGN_GROUPS 没列出的 group，补一列
-        for (Contract c : ContractRegistry.all()) {
-            if (isExt(c.effect())) continue;          // 扩展词条不单独占列
-            String g = c.group();
-            if (g != null && !groupSlots.containsKey(g)) {
-                Slot s = new Slot(g);
-                groupSlots.put(g, s);
-                slots.add(s);
-            }
-        }
 
-        // 填充：有 group 的进对应列（支援进 score=0 行），无 group 的进 fallback
-        for (Contract c : ContractRegistry.all()) {
-            String g = c.group();
-            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
-            boolean isSup = c.isSupport() || c.score() < 0;
+        // =====================================================================
+        // 布局规则：
+        //   1. 互斥组（同一 group）：整组占一列，成员按分数从上到下排列
+        //   2. 无 group 的单档词条：按分数进对应行，同一列纵向最多堆 2 个
+        //   3. 进阶（ADV_*）：特殊处理，放 ||| 右侧
+        // =====================================================================
 
-            // 进阶/扩展词条单独收集，放到 ||| 右侧
-            if (isExt(c.effect())) {
-                advContracts.add(c);
-                // 按 group 分列：同一 group 的不同档位各占一列（用序号区分，避免档位相同的互相覆盖）
-                String eg = c.group();
-                if (eg == null) eg = c.id();
-                int sameCount = 0;
-                for (String exist : extGroups) if (exist.startsWith(eg + "@")) sameCount++;
-                String key = eg + "@" + sameCount;
-                extGroups.add(key);
-                extByGroup.put(key, c);
+        // ---- 1. 收集互斥组（group 非空、且不是进阶）----
+        Map<String, List<Contract>> byGroup = new LinkedHashMap<>();
+        List<Contract> singles = new ArrayList<>();          // 单档词条（含支援）
+        List<Contract> advList = new ArrayList<>();          // 进阶
+
+        for (Contract c : ContractRegistry.all()) {
+            // 进阶单独收集
+            if (c.effect() == ContractRegistry.Effect.ADV_HP_ATK
+                    || c.effect() == ContractRegistry.Effect.ADV_PLAYER) {
+                advList.add(c);
                 continue;
             }
-
-            if (g != null && groupSlots.containsKey(g)) {
-                if (isSup) {
-                    groupSlots.get(g).byScore[0] = c;
-                } else {
-                    groupSlots.get(g).byScore[sc] = c;
-                }
+            String g = c.group();
+            if (g != null) {
+                byGroup.computeIfAbsent(g, k -> new ArrayList<>()).add(c);
             } else {
-                if (isSup) {
-                    rows.get(3).fallback.add(c);
-                } else {
-                    rows.get(sc - 1).fallback.add(c);
-                }
+                singles.add(c);
             }
         }
 
-        // ---- 扩展词条按 group 聚合排序：同一属性的词条必须相邻成列 ----
-        if (!advContracts.isEmpty()) {
-            advContracts.sort((a, b) -> {
-                String ga = a.group() != null ? a.group() : a.id();
-                String gb = b.group() != null ? b.group() : b.id();
-                int c = ga.compareTo(gb);
-                if (c != 0) return c;
-                return Integer.compare(a.score(), b.score());   // 同组内按档位从低到高
-            });
-            extGroups.clear();
-            extByGroup.clear();
-            for (Contract c : advContracts) {
-                String eg = c.group() != null ? c.group() : c.id();
-                int sameCount = 0;
-                for (String exist : extGroups) if (exist.startsWith(eg + "@")) sameCount++;
-                String key = eg + "@" + sameCount;
-                extGroups.add(key);
-                extByGroup.put(key, c);
+        // 互斥组内按分数升序（I → II → III）
+        for (List<Contract> list : byGroup.values()) {
+            list.sort((a, b) -> Integer.compare(a.score(), b.score()));
+        }
+
+        // ---- 2. 为每个互斥组建列（一列 = 一个 group）----
+        for (Map.Entry<String, List<Contract>> en : byGroup.entrySet()) {
+            Slot s = new Slot(en.getKey());
+            for (Contract c : en.getValue()) {
+                int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
+                s.byScore[sc] = c;
             }
+            groupSlots.put(en.getKey(), s);
+            slots.add(s);
+        }
+
+        // ---- 3. 单档词条按分数分到行，每列纵向堆叠最多 2 个 ----
+        // 先按分数分组，再把同分的两两塞进一个"堆叠列"
+        Map<Integer, List<Contract>> byScore = new LinkedHashMap<>();
+        for (int tier = 0; tier <= 3; tier++) byScore.put(tier, new ArrayList<>());
+        for (Contract c : singles) {
+            int sc = (c.isSupport() || c.score() < 0) ? 0
+                    : Math.max(1, Math.min(3, c.score() / 10));
+            byScore.get(sc).add(c);
+        }
+
+        // 每个堆叠列：以 tier 为键，保存最多 2 条
+        for (int tier = 1; tier <= 3; tier++) {
+            List<Contract> list = byScore.get(tier);
+            for (int i = 0; i < list.size(); i += 2) {
+                Slot st = new Slot(null);                    // 堆叠列不互斥
+                st.byScore[tier] = list.get(i);
+                st.stackSecond[tier] = (i + 1 < list.size()) ? list.get(i + 1) : null;
+                stackSlots.add(st);
+            }
+        }
+        // 支援（tier 0）单独一行，同样每列最多 2 个
+        List<Contract> sups = byScore.get(0);
+        for (int i = 0; i < sups.size(); i += 2) {
+            Slot st = new Slot(null);
+            st.byScore[0] = sups.get(i);
+            st.stackSecond[0] = (i + 1 < sups.size()) ? sups.get(i + 1) : null;
+            stackSlots.add(st);
+        }
+
+        // ---- 4. 进阶：||| 右侧，按 group 聚合，每条占一列 ----
+        advList.sort((a, b) -> {
+            String ga = a.group() != null ? a.group() : a.id();
+            String gb = b.group() != null ? b.group() : b.id();
+            int c = ga.compareTo(gb);
+            return (c != 0) ? c : Integer.compare(a.score(), b.score());
+        });
+        for (Contract c : advList) {
+            advContracts.add(c);
+            String eg = c.group() != null ? c.group() : c.id();
+            int sameCount = 0;
+            for (String exist : extGroups) if (exist.startsWith(eg + "@")) sameCount++;
+            String key = eg + "@" + sameCount;
+            extGroups.add(key);
+            extByGroup.put(key, c);
         }
 
         // ---- 几何 ----
@@ -210,16 +234,15 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
+        // 列数 = 互斥组列 + 堆叠列 + (||| 1 列) + 进阶列
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxCols = slots.size();
-        for (int __r = 0; __r < rows.size(); __r++) {
-            int __c = slots.size() + rows.get(__r).fallback.size();
-            if (__r >= 1 && __r <= 2 && !extGroups.isEmpty()) __c += 1 + extGroups.size();
-            if (__c > maxCols) maxCols = __c;
+        int maxCols = slots.size() + stackSlots.size() * 2;
+        if (!advContracts.isEmpty()) {
+            maxCols += 1 + extGroups.size();   // ||| 分隔 + 进阶各列
         }
         contentW = maxCols * perCard;
-        com.dsh.cc.ContingencyContract.LOG.info("[CC] slots={} extGroups={} adv={} maxCols={} contentW={} gridW={}",
-                slots.size(), extGroups.size(), advContracts.size(), maxCols, contentW, gridW);
+        com.dsh.cc.ContingencyContract.LOG.info("[CC] groups={} stacks={} adv={} maxCols={} contentW={} gridW={}",
+                slots.size(), stackSlots.size(), advContracts.size(), maxCols, contentW, gridW);
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
         scrollX = clampX(scrollX);
@@ -370,20 +393,30 @@ public class MenuContractScreen extends Screen {
                 g.drawString(font, lab, gridX + 4 + (16 - font.width(lab)) / 2, y + 18, 0xFF04121C, false);
             }
 
+            // ===== 1) 互斥组列：整组占一列，成员按分数对齐到各自行 =====
             int col = 0;
             for (Slot slot : slots) {
                 Contract c = slot.byScore[row.tier];
                 if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
                 col++;
             }
-            for (Contract c : row.fallback) {
-                drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
-                col++;
+
+            // ===== 2) 堆叠列：同一列同一行最多 2 个词条（左窄右窄并排）=====
+            for (Slot st : stackSlots) {
+                Contract c1 = st.byScore[row.tier];
+                Contract c2 = st.stackSecond[row.tier];
+                if (c1 == null && c2 == null) continue;
+                if (c1 != null) drawCard(g, font, c1, baseX + col * perCard, y, mx, my, ri, col);
+                if (c2 != null) {
+                    // 第二个词条画在紧邻的下一列位置（视觉上成对）
+                    drawCard(g, font, c2, baseX + (col + 1) * perCard, y, mx, my, ri, col + 1);
+                }
+                col += 2;
             }
 
-            // 扩展词条区：||| 分隔 + 紫色徽章，之后每条各占一列（同一 group 连续排列）
-            if (ri >= 1 && !extGroups.isEmpty()) {
-                int extBase = slots.size() + row.fallback.size();
+            // ===== 3) 进阶区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
+            if (!extGroups.isEmpty()) {
+                int extBase = slots.size() + stackSlots.size() * 2;
 
                 if (ri == 1) {
                     int sepX2 = baseX + extBase * perCard;
@@ -392,17 +425,16 @@ public class MenuContractScreen extends Screen {
                             0, 0, 16, 16, 16, 16);
                 }
 
-                // 每个扩展词条一条独立列，只在其自身档位的行显示
-                int c2 = extBase + 1;   // 跳过 ||| 占的 1 列
+                int c2idx = extBase + 1;   // 跳过 ||| 占的 1 列
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
                     if (ac != null) {
-                        int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
-                        if (cardTier == ri) {
-                            drawCard(g, font, ac, baseX + c2 * perCard, y, mx, my, ri, c2);
+                        // 进阶不分档位：统一显示在第 2 行
+                        if (ri == 2) {
+                            drawCard(g, font, ac, baseX + c2idx * perCard, y, mx, my, ri, c2idx);
                         }
                     }
-                    c2++;
+                    c2idx++;
                 }
             }
         }
@@ -581,23 +613,28 @@ public class MenuContractScreen extends Screen {
 
     private Contract contractAt(int ri, int col) {
         Row row = rows.get(ri);
-        if (col < slots.size()) return slots.get(col).byScore[row.tier];
 
-        int fbIdx = col - slots.size();
-        // 先在 fallback 范围内找
-        if (fbIdx < row.fallback.size()) return row.fallback.get(fbIdx);
+        // 1) 互斥组列：每组一列
+        if (col < slots.size()) {
+            return slots.get(col).byScore[row.tier];
+        }
+        int idx = col - slots.size();
 
-        // 再看扩展区
-        if (ri >= 1 && !extGroups.isEmpty()) {
-            int extBase = slots.size() + row.fallback.size();
-            if (col == extBase) return null;              // ||| 占位
-            int gi = col - extBase - 1;
+        // 2) 堆叠列：每列占 2 个槽位（first / second）
+        int stackCount = stackSlots.size() * 2;
+        if (idx < stackCount) {
+            Slot st = stackSlots.get(idx / 2);
+            return (idx % 2 == 0) ? st.byScore[row.tier] : st.stackSecond[row.tier];
+        }
+        idx -= stackCount;
+
+        // 3) 进阶区
+        if (!extGroups.isEmpty()) {
+            if (idx == 0) return null;                      // ||| 占位
+            int gi = idx - 1;
             if (gi >= 0 && gi < extGroups.size()) {
                 Contract ac = extByGroup.get(extGroups.get(gi));
-                if (ac != null) {
-                    int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
-                    return (cardTier == ri) ? ac : null;
-                }
+                return (ri == 2) ? ac : null;               // 进阶统一显示在第 2 行
             }
         }
         return null;
