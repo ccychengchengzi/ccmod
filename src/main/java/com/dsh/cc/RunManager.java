@@ -185,13 +185,16 @@ public final class RunManager {
             default -> { }
         }
         if (c.effect() == Effect.FLESH || c.effect() == Effect.ADV_PLAYER) {
-            // 生命上限变化后：
-            //   上限变小 → 血量钳到新上限
-            //   上限变大 → 保持当前血量（不额外补血，避免"选个正面词条就回满"）
+            // 生命上限变化后的血量处理：
+            //   上限变小 → 血量钳到新上限（否则会出现"红心溢出"）
+            //   上限变大 → 保持当前血量，不额外补血（避免选个减益反而回满）
+            // 不要在这里写"血量低于 1 就补到 1"——那会打断正常受伤、让玩家杀不死。
             float max = p.getMaxHealth();
-            if (max <= 0.5f) max = 0.5f;            // 兜底：绝不允许 0 或负
+            if (max < 0.5f) {
+                // 理论上不该发生（MULTIPLY_TOTAL 保证为正），真出现时兜底到半颗心
+                max = 0.5f;
+            }
             if (p.getHealth() > max) p.setHealth(max);
-            if (p.getHealth() < 1.0f && max >= 1.0f) p.setHealth(1.0f);   // 至少留半颗心
         }
     }
 
