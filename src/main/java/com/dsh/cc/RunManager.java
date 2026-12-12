@@ -157,7 +157,7 @@ public final class RunManager {
         if (!(p instanceof net.minecraft.server.level.ServerPlayer sp)) return;
 
         Run run = get(p);
-        com.dsh.cc.network.ContractNetwork.syncTo(sp, run.ids, run.active);
+        com.dsh.cc.network.ContractSyncMessage.sendTo(sp, run.ids, run.active);
     }
 
     // ======================= 属性修饰符 =======================
