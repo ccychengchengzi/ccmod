@@ -203,7 +203,7 @@ public class ContractScreen extends Screen {
         // 顺便刷新渲染距离
         RenderDistanceCtl.tick();
 
-        var run = RunManager.get(mc.player);
+        var run = ClientRunState.view();
         var font = mc.font;
 
         g.fill(0, 0, this.width, this.height, 0x99000000);
@@ -495,7 +495,7 @@ public class ContractScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return false;
-        var run = RunManager.get(mc.player);
+        var run = ClientRunState.view();
 
         // 左侧按钮（与绘制坐标一致）
         int btnX = leftX + 6;
