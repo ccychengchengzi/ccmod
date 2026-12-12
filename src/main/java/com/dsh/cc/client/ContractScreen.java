@@ -53,6 +53,8 @@ public class ContractScreen extends Screen {
 
     /** 进阶词条（0 分，显示在 2 分行末尾） */
     private final List<Contract> advContracts = new ArrayList<>();
+    private final List<String> extGroups = new ArrayList<>();
+    private final java.util.Map<String, Contract> extByGroup = new java.util.LinkedHashMap<>();
 
     private float scrollX = 0f;      // 三行共用的横向滚动
     private int contentWidth = 0;
@@ -85,6 +87,9 @@ public class ContractScreen extends Screen {
         releaseMouseSafely();
 
         // ---- 构建列与行 ----
+        advContracts.clear();
+        extGroups.clear();
+        extByGroup.clear();
         slots.clear();
         rows.clear();
         for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
@@ -115,6 +120,11 @@ public class ContractScreen extends Screen {
 
             if (isExt(c.effect())) {
                 advContracts.add(c);
+                String eg = c.group();
+                if (eg == null) eg = c.id();
+                if (!extGroups.contains(eg)) extGroups.add(eg);
+                int tierKey = (c.score() >= 30) ? 30 : 20;
+                extByGroup.putIfAbsent(eg + "#" + tierKey, c);
                 continue;
             }
 
@@ -161,7 +171,7 @@ public class ContractScreen extends Screen {
         }
         // 2 分行末尾：1 列 ||| + 徽章，再 + 进阶词条
         if (!advContracts.isEmpty()) {
-            maxCols = Math.max(maxCols, slots.size() + 1 + advContracts.size());
+            maxCols = Math.max(maxCols, slots.size() + 1 + extGroups.size());
         }
         contentWidth = maxCols * perCard;
         scrollX = clampScroll(scrollX);
@@ -323,18 +333,28 @@ public class ContractScreen extends Screen {
                 col++;
             }
 
-            // 3) 2 分行末尾：||| + 紫色徽章（合并成一列）
-            if (ri == 1 && !advContracts.isEmpty()) {
-                int sepX = baseX + col * perCard;
-                g.drawString(font, "|||", sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
-                g.blit(GuiTheme.DIAMOND_PURPLE, sepX + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
-                        0, 0, 16, 16, 16, 16);
-                col++;
+            // 3) 扩展词条区：||| + 紫色徽章，之后按 group 分列
+            if (ri >= 1 && !extGroups.isEmpty()) {
+                int extBase = slots.size() + row.fallback.size();
 
-                for (Contract ac : advContracts) {
-                    int x = baseX + col * perCard;
-                    drawCard(g, font, run, ac, x, y, mx, my, ri, col);
-                    col++;
+                if (ri == 1) {
+                    int sepX = baseX + extBase * perCard;
+                    g.drawString(font, "|||", sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
+                    g.blit(GuiTheme.DIAMOND_PURPLE, sepX + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
+                            0, 0, 16, 16, 16, 16);
+                }
+
+                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
+                if (tierKey > 0) {
+                    int c2 = extBase + 1;
+                    for (String g : extGroups) {
+                        Contract ac = extByGroup.get(g + "#" + tierKey);
+                        if (ac != null) {
+                            int x = baseX + c2 * perCard;
+                            drawCard(g, font, run, ac, x, y, mx, my, ri, c2);
+                        }
+                        c2++;
+                    }
                 }
             }
         }
@@ -356,21 +376,21 @@ public class ContractScreen extends Screen {
     /** 取第 ri 行、第 col 列的合约（可能为 null） */
     private Contract contractAt(int ri, int col) {
         Row row = rows.get(ri);
-        if (col < slots.size()) {
-            return slots.get(col).byScore[row.tier];
-        }
-        int idx = col - slots.size();
-        if (idx < 0) return null;
+        if (col < slots.size()) return slots.get(col).byScore[row.tier];
 
-        // 2 分行末尾：||| + 徽章 各占 1 格
-        if (ri == 1 && !advContracts.isEmpty()) {
-            if (idx < 1) return null;      // ||| + 徽章 合并为 1 列
-            idx -= 1;
-            if (idx < advContracts.size()) return advContracts.get(idx);
-            idx -= advContracts.size();
-        }
+        int fbIdx = col - slots.size();
+        if (fbIdx < row.fallback.size()) return row.fallback.get(fbIdx);
 
-        return idx < row.fallback.size() ? row.fallback.get(idx) : null;
+        if (ri >= 1 && !extGroups.isEmpty()) {
+            int extBase = slots.size() + row.fallback.size();
+            if (col == extBase) return null;
+            int gi = col - extBase - 1;
+            if (gi >= 0 && gi < extGroups.size()) {
+                int tierKey = (ri == 1) ? 20 : (ri == 2) ? 30 : -1;
+                if (tierKey > 0) return extByGroup.get(extGroups.get(gi) + "#" + tierKey);
+            }
+        }
+        return null;
     }
 
     private void drawCard(GuiGraphics g, net.minecraft.client.gui.Font font, RunManager.Run run,
