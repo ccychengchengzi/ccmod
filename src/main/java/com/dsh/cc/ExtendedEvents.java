@@ -223,6 +223,17 @@ public final class ExtendedEvents {
         if (again != null) {
             again.moveTo(pd.x(), pd.y(), pd.z(), pd.yRot(), 0f);
             again.getPersistentData().putBoolean(DRAGON_REVIVED_KEY, true);
+
+            // 复活的龙血量 -90%（之后再叠加精锐/进阶等词条）
+            var hp = again.getAttribute(Attributes.MAX_HEALTH);
+            if (hp != null) {
+                hp.addPermanentModifier(new AttributeModifier(
+                        UUID.nameUUIDFromBytes("cc:dragon_revive_hp".getBytes(StandardCharsets.UTF_8)),
+                        "cc:dragon_revive_hp", -0.90,
+                        AttributeModifier.Operation.MULTIPLY_TOTAL));
+            }
+            again.setHealth(again.getMaxHealth());
+
             level.addFreshEntity(again);
         }
 
