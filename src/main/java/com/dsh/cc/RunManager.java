@@ -185,8 +185,13 @@ public final class RunManager {
             default -> { }
         }
         if (c.effect() == Effect.FLESH || c.effect() == Effect.ADV_PLAYER) {
+            // 生命上限变化后：
+            //   上限变小 → 血量钳到新上限
+            //   上限变大 → 保持当前血量（不额外补血，避免"选个正面词条就回满"）
             float max = p.getMaxHealth();
+            if (max <= 0.5f) max = 0.5f;            // 兜底：绝不允许 0 或负
             if (p.getHealth() > max) p.setHealth(max);
+            if (p.getHealth() < 1.0f && max >= 1.0f) p.setHealth(1.0f);   // 至少留半颗心
         }
     }
 
@@ -248,9 +253,23 @@ public final class RunManager {
     private static void addMod(Player p, Attribute attr, Contract c, double amount) {
         AttributeInstance inst = p.getAttribute(attr);
         if (inst == null) return;
+
+        // 用 MULTIPLY_TOTAL（逐个相乘），不要用 MULTIPLY_BASE（求和后会互相抵消）：
+        //   MULTIPLY_BASE: base × (1 + Σamount)
+        //       血肉III(-0.6) + 进阶II(-0.5) = base × (1 - 1.1) = 负数 → 血量被钳到最小值
+        //   MULTIPLY_TOTAL: base × Π(1 + amount)
+        //       血肉III(0.4) × 进阶II(0.5) = base × 0.2，结果始终为正
         AttributeModifier mod = new AttributeModifier(uuidOf(c.id()), "cc:" + c.id(), amount,
-                AttributeModifier.Operation.MULTIPLY_BASE);
-        if (inst.getModifier(uuidOf(c.id())) == null) inst.addPermanentModifier(mod);
+                AttributeModifier.Operation.MULTIPLY_TOTAL);
+        AttributeModifier cur = inst.getModifier(uuidOf(c.id()));
+        if (cur == null) {
+            inst.addPermanentModifier(mod);
+        } else if (Math.abs(cur.getAmount() - amount) > 1e-6
+                || cur.getOperation() != AttributeModifier.Operation.MULTIPLY_TOTAL) {
+            // 数值或运算类型变了：移除旧的重新加
+            inst.removeModifier(uuidOf(c.id()));
+            inst.addPermanentModifier(mod);
+        }
     }
 
     private static void removeMod(Player p, Attribute attr, Contract c) {
