@@ -54,6 +54,12 @@ public final class PlayerEvents {
             run.active = true;
             PendingContracts.clear();
 
+            // 关键：立刻把词条推给客户端（否则客户端 UI 读不到，情报页永远显示原数值）
+            RunManager.syncToClient(p);
+
+            // 已存在的怪也要按新词条重算
+            MobEvents.invalidateAll(p);
+
             p.sendSystemMessage(Component.literal(
                     "\u00a7e[\u5371\u673a\u5408\u7ea6] \u5df2\u8bb0\u5f55 " + run.ids.size()
                             + " \u6761\u5408\u7ea6\uff0c\u53d1\u80b2\u671f "
@@ -61,6 +67,8 @@ public final class PlayerEvents {
             return;   // 发育期内不 reapply
         }
 
+        RunManager.syncToClient(p);
+        MobEvents.invalidateAll(p);
         RunManager.reapply(p);
     }
 
