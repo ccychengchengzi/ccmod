@@ -181,10 +181,12 @@ public final class ExtendedEvents {
         final Player who = near;
 
         near.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                "\u00a75[\u590d\u6d3b] \u672b\u5f71\u9f99\u5373\u5c06\u590d\u6d3b..."));
+                "\u00a75[\u590d\u6d3b] \u672b\u5f71\u9f99\u5c06\u5728\u6b7b\u4ea1\u52a8\u753b\u7ed3\u675f\u540e\u590d\u6d3b..."));
 
-        // 记录：40 tick 后在 tick 里真正生成（避免在死亡流程中创建实体）
-        PENDING.put(level.dimension(), new Pending(level, x, y, z, yRot, who, 40));
+        // 末影龙的死亡动画（展开翅膀 + 爆炸 + 粒子）持续约 200 tick（10 秒），
+        // 必须等动画彻底放完再生成新的，否则会看到"动画没结束就有新龙"。
+        // 这里延迟 260 tick（13 秒），留一点余量。
+        PENDING.put(level.dimension(), new Pending(level, x, y, z, yRot, who, 260));
     }
 
     /** 延迟生成的复活任务 */
