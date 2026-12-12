@@ -131,9 +131,9 @@ public class MenuContractScreen extends Screen {
         List<Contract> advList = new ArrayList<>();          // 进阶
 
         for (Contract c : ContractRegistry.all()) {
-            // 进阶单独收集
-            if (c.effect() == ContractRegistry.Effect.ADV_HP_ATK
-                    || c.effect() == ContractRegistry.Effect.ADV_PLAYER) {
+            // ||| 右侧的所有扩展词条（进阶 + 新词条）统一收集，用 isExt 判断，
+            // 不要只认 ADV_* —— WEAK_BAG / SHIELD / SNIPER 等也必须在右侧
+            if (isExt(c.effect())) {
                 advList.add(c);
                 continue;
             }
@@ -399,23 +399,33 @@ public class MenuContractScreen extends Screen {
             int col = 0;
             for (Slot slot : slots) {
                 Contract c = slot.byScore[row.tier];
-                if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
+                int cx = baseX + col * perCard;
+                if (c != null) {
+                    drawCard(g, font, c, cx, y, mx, my, ri, col);
+                } else if (isColumnHead(slot, ri)) {
+                    // 这一列在此行没有词条，但它是该组的第一张卡所在行：
+                    // 画一个占位框，表示"这一组只提供低档位，高档位空缺"
+                    drawGhost(g, cx, y);
+                }
                 col++;
             }
 
             // ===== 2) 单档词条列 =====
-            // 按"列"组织：第 k 列固定存放各 tier 的第 k 个词条（每个 tier 一列一个）
-            // 这样不同行的卡片严格对齐在同一 x 位置
+            // 第 k 列固定存放各 tier 的第 k 个词条，保证跨行严格对齐
             for (int k = 0; k < maxSingleCols; k++) {
                 Contract c = singleAt(row.tier, k);
-                if (c != null) drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
+                int cx = baseX + col * perCard;
+                if (c != null) {
+                    drawCard(g, font, c, cx, y, mx, my, ri, col);
+                }
                 col++;
             }
 
-            // ===== 3) 进阶区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
+            // ===== 3) 扩展区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
             if (!extGroups.isEmpty()) {
-                int extBase = col;   // 用本行实际已用列数，保证紧挨着
+                int extBase = col;   // 互斥组 + 单档词条之后
 
+                // 分隔符固定画在第 2 行（20 分那行），作为视觉分界
                 if (ri == 1) {
                     int sepX2 = baseX + extBase * perCard;
                     g.drawString(font, "|||", sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
@@ -427,8 +437,8 @@ public class MenuContractScreen extends Screen {
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
                     if (ac != null) {
-                        // 进阶不分档位：统一显示在第 2 行
-                        if (ri == 2) {
+                        int targetRi = advRowOf(ac);
+                        if (ri == targetRi) {
                             drawCard(g, font, ac, baseX + c2idx * perCard, y, mx, my, ri, c2idx);
                         }
                     }
@@ -636,7 +646,8 @@ public class MenuContractScreen extends Screen {
             int gi = idx - 1;
             if (gi >= 0 && gi < extGroups.size()) {
                 Contract ac = extByGroup.get(extGroups.get(gi));
-                return (ri == 2) ? ac : null;               // 进阶统一显示在第 2 行
+                if (ac == null) return null;
+                return (advRowOf(ac) == ri) ? ac : null;    // 与绘制保持一致
             }
         }
         return null;
@@ -647,6 +658,47 @@ public class MenuContractScreen extends Screen {
         List<Contract> list = singleByTier.get(tier);
         if (list == null || k < 0 || k >= list.size()) return null;
         return list.get(k);
+    }
+
+    /**
+     * 这一列是否应该画"占位框"。
+     *
+     * 只在"第一个有空缺的行"画一次，避免整列都是虚线框显得杂乱。
+     * 例如某个组只有 I 和 III 档（中间缺 II），就在 II 那行画占位框，
+     * 提示"这一组在这里没有可选档位"。
+     */
+    private boolean isColumnHead(Slot slot, int ri) {
+        // 当前行没有词条；检查上一行是否有 —— 只有"第一次断开"才画
+        int tier = rows.get(ri).tier;
+        if (slot.byScore[tier] != null) return false;
+        for (int t = 1; t < tier; t++) {
+            if (slot.byScore[t] != null) return false;   // 上面还有词条，不是第一处空缺
+        }
+        // 整列一个都没有（空组）不画
+        for (int t = 0; t <= 3; t++) {
+            if (slot.byScore[t] != null) return true;
+        }
+        return false;
+    }
+
+    /** 画一个半透明占位框，表示"这个位置本应有一张卡，但该组没有这个档位" */
+    private void drawGhost(GuiGraphics g, int x, int y) {
+        if (y + GuiTheme.CARD_H < gridY || y > gridY + gridH) return;
+        if (x + GuiTheme.CARD_W <= gridX + GuiTheme.LABEL_W) return;
+        if (x >= gridX + gridW) return;
+        outline(g, x + 6, y + 6, GuiTheme.CARD_W - 12, GuiTheme.CARD_H - 12, 0x30FFFFFF);
+    }
+
+    /**
+     * 扩展词条应该显示在哪一行（ri）。
+     *   rows 顺序：ri 0 = 10 分，ri 1 = 20 分，ri 2 = 30 分，ri 3 = 支援
+     *   进阶（0 分）和 20 分扩展 → ri 1
+     *   30 分、50 分扩展      → ri 2
+     */
+    private static int advRowOf(Contract c) {
+        int s = c.score();
+        if (s >= 30) return 2;
+        return 1;
     }
 
 
@@ -752,10 +804,10 @@ public class MenuContractScreen extends Screen {
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
         if (dragging) {
-            float ddx = (float) mx - dragStartX;
-            float ddy = (float) my - dragStartY;
-            scrollX = clampX(dragStartScrollX + ddx);
-            scrollY = clampY(dragStartScrollY + ddy);
+            // 用增量累加，避免"鼠标拖到屏幕边缘就拉不动"的问题：
+            // 直接对 scroll 做累加，而不是用绝对位移（绝对位移的最大值受屏幕宽度限制）
+            scrollX = clampX(scrollX + (float) dx);
+            scrollY = clampY(scrollY + (float) dy);
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -768,18 +820,20 @@ public class MenuContractScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+    public boolean mouseScrolled(double mx, double my, double scrollXParam, double scrollYParam) {
         if (inRect(mx, my, gridX, gridY, gridW, gridH)) {
-            // 按住 Shift 横向滚，否则纵向
-            boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
-            if (shift || Math.abs(sx) > Math.abs(sy)) {
-                scrollX = clampX(scrollX + (float) (sx != 0 ? sx : sy) * 24f);
+            // 滚轮：默认横向滚动（内容宽度远大于可视宽度，横向才是主要需求）
+            // 按住 Ctrl 时改纵向
+            boolean ctrl = net.minecraft.client.gui.screens.Screen.hasControlDown();
+            double amount = (scrollYParam != 0) ? scrollYParam : scrollXParam;
+            if (ctrl) {
+                scrollY = clampY(scrollY - (float) amount * 20f);
             } else {
-                scrollY = clampY(scrollY + (float) sy * 16f);
+                scrollX = clampX(scrollX - (float) amount * 40f);
             }
             return true;
         }
-        return super.mouseScrolled(mx, my, sx, sy);
+        return super.mouseScrolled(mx, my, scrollXParam, scrollYParam);
     }
 
     @Override
