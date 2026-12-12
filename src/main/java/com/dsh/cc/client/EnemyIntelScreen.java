@@ -135,6 +135,12 @@ public class EnemyIntelScreen extends Screen {
         g.drawString(font, "敌 方 情 报", pageX + 8, pageY + 7, GuiTheme.C_TEXT, false);
         g.drawString(font, "共 " + ENEMIES.size() + " 种", pageX + 100, pageY + 7, GuiTheme.C_TEXT_MUTED, false);
 
+        // 诊断行：直接暴露客户端镜像的真实状态（排查用，确认后就删）
+        String diag = "同步:" + ClientRunState.ids().size() + "条"
+                + (ClientRunState.inGrace() ? " 发育期" : " 生效中")
+                + " | 精英倍率×" + ClientRunState.multiplier(Effect.ENEMY_HP);
+        g.drawString(font, diag, pageX + 150, pageY + 7, 0xFF8FBF8F, false);
+
         int bx = pageX + pageW - 50;
         boolean backHover = ContractScreen.inRect(mouseX, mouseY, bx, pageY + 3, 42, 16);
         g.fill(bx, pageY + 3, bx + 42, pageY + 19, backHover ? 0xFF5A2A22 : 0xFF2A2119);
