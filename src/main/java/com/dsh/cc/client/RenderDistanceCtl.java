@@ -55,10 +55,10 @@ public final class RenderDistanceCtl {
         apply(mc, mc.player);
     }
 
-    /** 2=黑暗 1=迷雾 0=无 */
+    /** 2=黑暗 1=迷雾 0=无（读客户端镜像，服务端词条已同步） */
     private static int tier(Player p) {
-        if (RunManager.has(p, Effect.DARK)) return 2;
-        if (RunManager.has(p, Effect.FOG)) return 1;
+        if (ClientRunState.has(Effect.DARK)) return 2;
+        if (ClientRunState.has(Effect.FOG)) return 1;
         return 0;
     }
 
