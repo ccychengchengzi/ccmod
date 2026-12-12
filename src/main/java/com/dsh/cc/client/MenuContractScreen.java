@@ -167,8 +167,8 @@ public class MenuContractScreen extends Screen {
             slots.add(s);
         }
 
-        // ---- 3. 单档词条按分数分到行，每列纵向堆叠最多 2 个 ----
-        // 先按分数分组，再把同分的两两塞进一个"堆叠列"
+        // ---- 3. 单档词条按分数分到行，同一列纵向最多堆 2 个 ----
+        // 语义：一个"堆叠列"占据 1 个卡片位，纵向放 2 个同分数的词条
         Map<Integer, List<Contract>> byScore = new LinkedHashMap<>();
         for (int tier = 0; tier <= 3; tier++) byScore.put(tier, new ArrayList<>());
         for (Contract c : singles) {
@@ -177,17 +177,17 @@ public class MenuContractScreen extends Screen {
             byScore.get(sc).add(c);
         }
 
-        // 每个堆叠列：以 tier 为键，保存最多 2 条
+        // 每个堆叠列：占据 1 列宽，纵向最多 2 个（上下各一个半高卡片）
         for (int tier = 1; tier <= 3; tier++) {
             List<Contract> list = byScore.get(tier);
             for (int i = 0; i < list.size(); i += 2) {
-                Slot st = new Slot(null);                    // 堆叠列不互斥
+                Slot st = new Slot(null);
                 st.byScore[tier] = list.get(i);
                 st.stackSecond[tier] = (i + 1 < list.size()) ? list.get(i + 1) : null;
                 stackSlots.add(st);
             }
         }
-        // 支援（tier 0）单独一行，同样每列最多 2 个
+        // 支援（tier 0）
         List<Contract> sups = byScore.get(0);
         for (int i = 0; i < sups.size(); i += 2) {
             Slot st = new Slot(null);
@@ -242,9 +242,9 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
-        // 列数 = 互斥组列 + 堆叠列 + (||| 1 列) + 进阶列
+        // 列数 = 互斥组列 + 堆叠列(各 1 列) + (||| 1 列) + 进阶列
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxCols = slots.size() + stackSlots.size() * 2;
+        int maxCols = slots.size() + stackSlots.size();
         if (!advContracts.isEmpty()) {
             maxCols += 1 + extGroups.size();   // ||| 分隔 + 进阶各列
         }
@@ -409,22 +409,28 @@ public class MenuContractScreen extends Screen {
                 col++;
             }
 
-            // ===== 2) 堆叠列：同一列同一行最多 2 个词条（左窄右窄并排）=====
+            // ===== 2) 堆叠列：1 列宽，纵向最多 2 个词条（上下半高）=====
             for (Slot st : stackSlots) {
                 Contract c1 = st.byScore[row.tier];
                 Contract c2 = st.stackSecond[row.tier];
-                if (c1 == null && c2 == null) continue;
-                if (c1 != null) drawCard(g, font, c1, baseX + col * perCard, y, mx, my, ri, col);
-                if (c2 != null) {
-                    // 第二个词条画在紧邻的下一列位置（视觉上成对）
-                    drawCard(g, font, c2, baseX + (col + 1) * perCard, y, mx, my, ri, col + 1);
+                int x0 = baseX + col * perCard;
+                if (c1 != null && c2 != null) {
+                    // 两个都有：上下各占半高
+                    int halfH = (GuiTheme.CARD_H - 2) / 2;
+                    drawCardSized(g, font, c1, x0, y, GuiTheme.CARD_W, halfH, mx, my, ri, col);
+                    drawCardSized(g, font, c2, x0, y + halfH + 2, GuiTheme.CARD_W,
+                            GuiTheme.CARD_H - halfH - 2, mx, my, ri, col);
+                } else if (c1 != null) {
+                    drawCard(g, font, c1, x0, y, mx, my, ri, col);
+                } else if (c2 != null) {
+                    drawCard(g, font, c2, x0, y, mx, my, ri, col);
                 }
-                col += 2;
+                col += 1;      // 堆叠列只占 1 列宽
             }
 
             // ===== 3) 进阶区：||| 分隔 + 紫色徽章，之后每条各占一列 =====
             if (!extGroups.isEmpty()) {
-                int extBase = slots.size() + stackSlots.size() * 2;
+                int extBase = slots.size() + stackSlots.size();
 
                 if (ri == 1) {
                     int sepX2 = baseX + extBase * perCard;
@@ -480,41 +486,47 @@ public class MenuContractScreen extends Screen {
 
     private void drawCard(GuiGraphics g, net.minecraft.client.gui.Font font, Contract c,
                           int x, int y, int mx, int my, int ri, int col) {
+        drawCardSized(g, font, c, x, y, GuiTheme.CARD_W, GuiTheme.CARD_H, mx, my, ri, col);
+    }
+
+    /** 可指定宽高的卡片（堆叠列用半高卡片） */
+    private void drawCardSized(GuiGraphics g, net.minecraft.client.gui.Font font, Contract c,
+                               int x, int y, int w, int h, int mx, int my, int ri, int col) {
         // 标签页过滤
         if (tabIdx == 1 && (c.isSupport() || c.score() < 0)) return;
         if (tabIdx == 2 && !c.isSupport()) return;
 
-        if (y + GuiTheme.CARD_H < gridY || y > gridY + gridH) return;
-        if (x + GuiTheme.CARD_W <= gridX + GuiTheme.LABEL_W) return;
+        if (y + h < gridY || y > gridY + gridH) return;
+        if (x + w <= gridX + GuiTheme.LABEL_W) return;
         // 横向裁剪：只要还露出一部分就画
         if (x >= gridX + gridW) return;
 
         boolean sel = selected.contains(c.id());
         boolean locked = !sel && isGroupLocked(c);
-        boolean hover = !locked && inRect(mx, my, x, y, GuiTheme.CARD_W, GuiTheme.CARD_H);
+        boolean hover = !locked && inRect(mx, my, x, y, w, h);
         if (hover) { hoveredRow = ri; hoveredCol = col; }
 
         var tex = sel ? GuiTheme.CARD_SELECTED : locked ? GuiTheme.CARD_LOCKED : GuiTheme.CARD_NORMAL;
-        g.blit(tex, x, y, 0, 0, GuiTheme.CARD_W, GuiTheme.CARD_H, GuiTheme.CARD_W, GuiTheme.CARD_H);
+        g.blit(tex, x, y, 0, 0, w, h, GuiTheme.CARD_W, GuiTheme.CARD_H);
 
         boolean ext = isExt(c.effect());
         String name = c.name();
-        if (font.width(name) > GuiTheme.CARD_W - 4) {
-            name = font.plainSubstrByWidth(name, GuiTheme.CARD_W - 6);
+        if (font.width(name) > w - 4) {
+            name = font.plainSubstrByWidth(name, w - 6);
         }
         int color = sel ? 0xFFFFD39A
                 : locked ? GuiTheme.C_TEXT_DIM
                 : c.isSupport() ? 0xFFB9F0D5
                 : isExt(c.effect()) ? 0xFFFF6B6B
                 : GuiTheme.C_TEXT;
-        // 扩展词条：顶部显示 (分数)
-        if (ext) {
+
+        boolean compact = h < GuiTheme.CARD_H;      // 半高卡片：只画名字
+        if (ext && !compact) {
             String sc = "(" + c.score() + ")";
-            g.drawString(font, sc, x + (GuiTheme.CARD_W - font.width(sc)) / 2,
-                    y + 3, 0xFFFF6B6B, false);
+            g.drawString(font, sc, x + (w - font.width(sc)) / 2, y + 3, 0xFFFF6B6B, false);
         }
-        g.drawString(font, name, x + (GuiTheme.CARD_W - font.width(name)) / 2,
-                y + GuiTheme.CARD_H - 13, color, false);
+        int nameY = compact ? y + (h - 8) / 2 : y + GuiTheme.CARD_H - 13;
+        g.drawString(font, name, x + (w - font.width(name)) / 2, nameY, color, false);
     }
 
     private void renderInfo(GuiGraphics g, int mx, int my, net.minecraft.client.gui.Font font) {
@@ -628,13 +640,14 @@ public class MenuContractScreen extends Screen {
         }
         int idx = col - slots.size();
 
-        // 2) 堆叠列：每列占 2 个槽位（first / second）
-        int stackCount = stackSlots.size() * 2;
-        if (idx < stackCount) {
-            Slot st = stackSlots.get(idx / 2);
-            return (idx % 2 == 0) ? st.byScore[row.tier] : st.stackSecond[row.tier];
+        // 2) 堆叠列：每列 1 个槽位宽，纵向可能有 2 个词条（hover 时优先返回第一个）
+        if (idx < stackSlots.size()) {
+            Slot st = stackSlots.get(idx);
+            Contract c1 = st.byScore[row.tier];
+            if (c1 != null) return c1;
+            return st.stackSecond[row.tier];
         }
-        idx -= stackCount;
+        idx -= stackSlots.size();
 
         // 3) 进阶区
         if (!extGroups.isEmpty()) {
