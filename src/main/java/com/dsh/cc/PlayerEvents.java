@@ -98,13 +98,36 @@ public final class PlayerEvents {
 
     // ======================= 战斗 =======================
 
-    /** 破甲 + 中毒 */
+    /** 破甲 + 中毒 + 支援免伤（防护/坚忍） */
     @SubscribeEvent
     public static void onHurt(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
 
         double mult = RunManager.multiplier(player, Effect.VULNERABLE);
         if (mult != 1.0) event.setAmount((float) (event.getAmount() * mult));
+
+        // ---- 支援：防护（固定 50% 免伤）----
+        var guard = RunManager.firstOf(player, Effect.SUP_GUARD);
+        if (guard != null) {
+            double reduce = guard.value();                       // 0.50
+            event.setAmount((float) (event.getAmount() * (1.0 - reduce)));
+        }
+
+        // ---- 支援：坚忍（生命越低，免伤越高，最高 30%）----
+        var fort = RunManager.firstOf(player, Effect.SUP_FORTITUDE);
+        if (fort != null) {
+            float max = player.getMaxHealth();
+            float cur = player.getHealth();
+            if (max > 0) {
+                float ratio = cur / max;                          // 0~1
+                if (ratio < 0.5f) {
+                    // ratio=0.5 → 0 减伤；ratio=0 → 满额 fort.value()（0.30）
+                    double t = (0.5f - ratio) / 0.5f;             // 0~1
+                    double reduce = fort.value() * t;
+                    event.setAmount((float) (event.getAmount() * (1.0 - reduce)));
+                }
+            }
+        }
 
         // 记录玩家受伤时间（玩家侧充备用）
         TickEvents.markHurt(player);
@@ -114,6 +137,15 @@ public final class PlayerEvents {
                 && !player.level().isClientSide()) {
             player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                     net.minecraft.world.effect.MobEffects.POISON, 240, 1, false, true));
+        }
+    }
+
+    /** 支援：疾速 —— 免疫掉落伤害 */
+    @SubscribeEvent
+    public static void onFall(net.neoforged.neoforge.event.entity.living.LivingFallEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (RunManager.has(player, Effect.SUP_HASTE)) {
+            event.setCanceled(true);
         }
     }
 
