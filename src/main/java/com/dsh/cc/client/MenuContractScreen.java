@@ -177,22 +177,22 @@ public class MenuContractScreen extends Screen {
             byScore.get(sc).add(c);
         }
 
-        // 每个堆叠列：占据 1 列宽，纵向最多 2 个（上下各一个半高卡片）
-        for (int tier = 1; tier <= 3; tier++) {
+        // 每个堆叠列：占据 1 列宽，纵向最多 2 个（上下各一半高）
+        // 注意：一个 StackColumn 只服务于一个 tier，所以 tiers 的列数取最大值
+        int maxStackCols = 0;
+        for (int tier = 0; tier <= 3; tier++) {
             List<Contract> list = byScore.get(tier);
-            for (int i = 0; i < list.size(); i += 2) {
-                Slot st = new Slot(null);
-                st.byScore[tier] = list.get(i);
-                st.stackSecond[tier] = (i + 1 < list.size()) ? list.get(i + 1) : null;
-                stackSlots.add(st);
-            }
+            maxStackCols = Math.max(maxStackCols, (list.size() + 1) / 2);
         }
-        // 支援（tier 0）
-        List<Contract> sups = byScore.get(0);
-        for (int i = 0; i < sups.size(); i += 2) {
+        // 建 maxStackCols 个堆叠列，每个列分别承载各 tier 的对应配对
+        for (int c = 0; c < maxStackCols; c++) {
             Slot st = new Slot(null);
-            st.byScore[0] = sups.get(i);
-            st.stackSecond[0] = (i + 1 < sups.size()) ? sups.get(i + 1) : null;
+            for (int tier = 0; tier <= 3; tier++) {
+                List<Contract> list = byScore.get(tier);
+                int i = c * 2;
+                if (i < list.size()) st.byScore[tier] = list.get(i);
+                if (i + 1 < list.size()) st.stackSecond[tier] = list.get(i + 1);
+            }
             stackSlots.add(st);
         }
 
