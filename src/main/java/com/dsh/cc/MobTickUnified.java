@@ -55,9 +55,15 @@ public final class MobTickUnified {
         Player near = mob.level().getNearestPlayer(mob, 64);
         if (near == null) return;
 
-        // ---- 中立生物愤怒（含动物冲刺）----
+        // ---- 中立生物：愤怒词条会让它们敌对，此时也要吃敌人强化 ----
         if (!hostile) {
+            boolean angry = RunManager.has(near, Effect.ANGER);
             handleAnger(mob, near);
+
+            // 愤怒生效时，中立生物同样接受敌人强化词条（生命/攻击/护甲/移速/精英等）
+            if (angry) {
+                MobEvents.ensureAttributes(mob, near);
+            }
             return;
         }
 
@@ -171,9 +177,12 @@ public final class MobTickUnified {
      * 充血：脱离战斗后每秒回复 value% 最大生命。
      *
      *   充血 I  5%  / 秒，需脱离战斗 14 秒
-     *   充血 II 10% / 秒，需脱离战斗 10 秒
+     *   充血：脱战一段时间后，每秒回复一定比例的最大生命
+     *     I   (20 分) → 脱战 20 秒（400 tick），每秒 +3%
+     *     II  (30 分) → 脱战 14 秒（280 tick），每秒 +5%
+     *     III (40 分) → 脱战 10 秒（200 tick），每秒 +10%
      *
-     * 任何伤害都会重置计时（见 PlayerEvents.onMobHurt）。
+     * 任何伤害都会重置计时（见 PlayerEvents.onMobHurt / TickEvents.markHurt）。
      */
     private static void handleRegen(Mob mob, Player near, long gt) {
         Contract regen = RunManager.firstOf(near, Effect.REGEN);
@@ -182,12 +191,12 @@ public final class MobTickUnified {
             return;
         }
 
-        long last = mob.getPersistentData().getLong("cc_last_hurt");
+        long last = mob.getPersistentData().getLong(TickEvents.LAST_HURT_KEY);
         if (last <= 0) return;                    // 从没受过伤 -> 不回血
 
-        // 充血 I(0.05) 延迟 14 秒；充血 II(0.10) 延迟 10 秒
-        long delay = (regen.value() >= 0.10) ? 200L : 280L;
-        if (gt - last < delay) return;            // 还在战斗中
+        // 按档位（用分数区分）决定脱战时长
+        long delayTicks = regenDelayTicks(regen);
+        if (gt - last < delayTicks) return;
 
         float max = mob.getMaxHealth();
         if (mob.getHealth() >= max) {
@@ -195,8 +204,9 @@ public final class MobTickUnified {
             return;
         }
 
-        // 累积百分比（万分比），避免小数丢失
-        int perSec = (int) Math.round(max * regen.value() * 100.0);   // 血量×100
+        // 每秒回复 regen.value()（0.03 / 0.05 / 0.10）的最大生命
+        // 用 ×100 的整数累积，避免 float 精度丢失
+        int perSec = (int) Math.round(max * regen.value() * 100.0);
         int acc = REGEN_ACC.getOrDefault(mob.getUUID(), 0) + perSec;
         int gain = acc / 100;
         REGEN_ACC.put(mob.getUUID(), acc % 100);
@@ -204,6 +214,14 @@ public final class MobTickUnified {
         if (gain > 0) {
             mob.setHealth(Math.min(max, mob.getHealth() + gain));
         }
+    }
+
+    /** 充血各档的脱战时长（tick） */
+    private static long regenDelayTicks(Contract regen) {
+        int score = regen.score();
+        if (score >= 40) return 200L;    // III: 10 秒
+        if (score >= 30) return 280L;    // II : 14 秒
+        return 400L;                     // I  : 20 秒
     }
 
     // ======================= 爆破 =======================
