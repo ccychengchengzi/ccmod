@@ -148,22 +148,22 @@ public final class ContractRegistry {
         add("hardcore", "极限模式", 30, Effect.HARDCORE, 1.00, "immortal");
 
         // ================= S 支援（负分） =================
-        add("supfood", "前线补给", -10, Effect.SUP_FOOD, 16, null);
-        add("supgear", "工坊援助", -20, Effect.SUP_GEAR, 1, null);
+        add("supfood", "前线补给", -10, Effect.SUP_FOOD, 16, "supfood");
+        add("supgear", "工坊援助", -20, Effect.SUP_GEAR, 1, "supgear");
         add("supnight", "侦察支援", -10, Effect.SUP_NIGHTVISION, 1, "sight");
-        add("suptorch", "应急储备", -20, Effect.SUP_TORCH, 32, null);
+        add("suptorch", "应急储备", -20, Effect.SUP_TORCH, 32, "suptorch");
         add("suprevive", "返魂之约", -30, Effect.SUP_REVIVE, 1, "immortal");
-        add("dayhelp", "白日", -30, Effect.SUP_DAY, 1, null);
+        add("dayhelp", "白日", -30, Effect.SUP_DAY, 1, "nighttime");
 
         // ======================= S 支援（第二批：战斗类）=======================
         // 利剑：自身攻击 +200%（value = 3.0，即最终攻击 = 原值 × 3）
-        add("supblade", "利剑", -30, Effect.SUP_BLADE, 3.00, null);
+        add("supblade", "利剑", -30, Effect.SUP_BLADE, 3.00, "supblade");
         // 防护：护甲 +20，受到伤害 -50%
-        add("supguard", "防护", -30, Effect.SUP_GUARD, 0.50, null);
+        add("supguard", "防护", -30, Effect.SUP_GUARD, 0.50, "supguard");
         // 疾速：移速 +100%（×2），且免疫掉落伤害
-        add("suphaste", "疾速", -30, Effect.SUP_HASTE, 2.00, null);
+        add("suphaste", "疾速", -30, Effect.SUP_HASTE, 2.00, "suphaste");
         // 坚忍：生命 <50% 时按血量比例获得最高 30% 免伤（越低免伤越高）
-        add("supfort", "坚忍", -20, Effect.SUP_FORTITUDE, 0.30, null);
+        add("supfort", "坚忍", -20, Effect.SUP_FORTITUDE, 0.30, "supfort");
 
     // ======================= A 进阶（0 分，不计入风险分）=======================
     add("adv1", "进阶 I", 0, Effect.ADV_HP_ATK, 2.00, "adv");
