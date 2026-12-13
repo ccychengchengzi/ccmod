@@ -580,14 +580,17 @@ public class MenuContractScreen extends Screen {
         g.fill(pageX, bottomY, pageX + pageW, bottomY + GuiTheme.BOTTOM_H, 0xFF1A1310);
         outline(g, pageX, bottomY, pageW, GuiTheme.BOTTOM_H, GuiTheme.C_PANEL_EDGE);
 
-        int score = score();
+        // 统一的分数来源：总分（含支援负分）
+        int total = score();
+        int cur = ContractRegistry.mainScore(selected);     // 主词条分（进阶解锁判断用）
         int cap = ContractRegistry.SCORE_CAP;
+        boolean atCap = total >= cap;
+
         g.drawString(font, "总计", pageX + 8, bottomY + 10, GuiTheme.C_TEXT_MUTED, false);
-        // 分数 >= 上限时显示 "980 (上限)" 并变红，避免"显示 980 却还能加"的困惑
-        boolean atCap = score >= cap;
-        String scoreTxt = atCap ? (cap + "+") : String.valueOf(score);
+        // 达到上限时显示 "980+" 并变红
+        String scoreTxt = atCap ? (cap + "+") : String.valueOf(total);
         g.drawString(font, scoreTxt, pageX + 32, bottomY + 8,
-                atCap ? 0xFFFF6B6B : GuiTheme.tierColor(GuiTheme.scoreTier(score)), true);
+                atCap ? 0xFFFF6B6B : GuiTheme.tierColor(GuiTheme.scoreTier(total)), true);
 
         // 清空
         int cx = pageX + 70;
@@ -597,11 +600,6 @@ public class MenuContractScreen extends Screen {
         outline(g, cx, cy, 40, 16, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
-        // 左下角：总分上限进度 + 解锁提示
-        int total = score();                                // 全部词条（含支援负分）
-        int cur = ContractRegistry.mainScore(selected);     // 主词条分（进阶解锁判断用）
-        int cap = ContractRegistry.SCORE_CAP;
-
         // 分数上限进度条：显示【总分】，达到 980 变红
         int barX = pageX + 118;
         int barY = bottomY + 6;
@@ -609,11 +607,11 @@ public class MenuContractScreen extends Screen {
         g.fill(barX, barY, barX + barW, barY + 5, 0xFF2A2119);
         int fillW = (int) (barW * Math.min(1.0, Math.max(0, total) / (double) cap));
         g.fill(barX, barY, barX + fillW, barY + 5,
-                total >= cap ? 0xFFFF6B6B
+                atCap ? 0xFFFF6B6B
                         : cur >= ContractRegistry.ADV_UNLOCK_SCORE ? 0xFFE8B04B : 0xFF6BA8E8);
         outline(g, barX, barY, barW, 5, 0xFF3A2E24);
         g.drawString(font, total + " / " + cap, barX + barW + 6, barY - 2,
-                total >= cap ? 0xFFFF6B6B : GuiTheme.C_TEXT_MUTED, false);
+                atCap ? 0xFFFF6B6B : GuiTheme.C_TEXT_MUTED, false);
 
         // 提示行：优先显示临时 flash，否则显示当前解锁状态
         String hint;
