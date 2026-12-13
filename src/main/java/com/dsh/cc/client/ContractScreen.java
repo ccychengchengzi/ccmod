@@ -1,5 +1,6 @@
 package com.dsh.cc.client;
 
+import com.dsh.cc.AdaptEvents;
 import com.dsh.cc.ContractRegistry;
 import com.dsh.cc.ContractRegistry.Contract;
 import com.dsh.cc.RunManager;
