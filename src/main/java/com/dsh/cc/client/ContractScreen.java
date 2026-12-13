@@ -744,6 +744,14 @@ public class ContractScreen extends Screen {
         return s == 0 ? (m + " 分钟") : (m + " 分 " + s + " 秒");
     }
 
+    /** 充血各档的脱战秒数（用于描述文字） */
+    private static int regenDelaySeconds(Contract c) {
+        int score = c.score();
+        if (score >= 40) return 10;    // III
+        if (score >= 30) return 14;    // II
+        return 20;                     // I
+    }
+
     static String descOf(Contract c) {
         return switch (c.effect()) {
             case FLESH -> "我方最大生命值减少 " + Math.round((1 - c.value()) * 100) + "%";
@@ -789,13 +797,14 @@ public class ContractScreen extends Screen {
             case SHIELD -> "敌方生物获得 " + (int) c.value() + " 层护盾，每层减伤 "
                     + Math.round((c.value() >= 10 ? 80 : 90)) + "%，受击减 1 层";
             case SUPPRESS -> "敌方攻击间隔 -" + Math.round(c.value() * 100) + "%";
-            case ADAPT -> "敌人每次受伤后对该类伤害抗性 +5%，上限 " + Math.round(c.value() * 100) + "%";
+            case ADAPT -> "敌人每次受伤后对该类伤害抗性 +5%，上限 "
+                    + Math.round(c.value() * 100) + "%；该抗性叠满后，"
+                    + "受到其他类型伤害 +" + Math.round((AdaptEvents.adaptBonus(c.value()) - 1.0) * 100) + "%";
             case DURABILITY -> "工具/武器耐久消耗 ×" + String.format("%.1f", c.value());
             case HIGH_PRESSURE -> "敌人随机携带灼烧 / 中毒 / 击退词缀";
             case HUNTER -> "敌人索敌范围提升 50%，会主动追人";
-            case REGEN -> c.value() >= 0.10
-                    ? "敌人 10 秒未受伤后，每秒回复 10% 生命"
-                    : "敌人 14 秒未受伤后，每秒回复 5% 生命";
+            case REGEN -> "敌人 " + regenDelaySeconds(c) + " 秒未受伤后，每秒回复 "
+                    + Math.round(c.value() * 100) + "% 生命";
             case ANGER -> "所有中立与友方生物转为敌对";
             case BREAK_BLOCK -> "敌人可破坏阻挡路径的方块";
             case DARK -> "视野雾距离压缩至 " + (int) c.value() + " 格";
