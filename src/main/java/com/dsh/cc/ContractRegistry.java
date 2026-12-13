@@ -170,12 +170,12 @@ public final class ContractRegistry {
     add("adv2", "进阶 II", 0, Effect.ADV_PLAYER, 0.50, "adv");
 
     // ======================= X 扩展（0 分，||| 右侧）=======================
-    add("weakbag1", "肌无力 I", 20, Effect.WEAK_BAG, 1, "np20");
-    add("weakbag2", "肌无力 II", 30, Effect.WEAK_BAG, 2, "np30");
-    add("smallzombie", "缩小", 30, Effect.SMALL_ZOMBIE, 1.50, "np30");
-    add("sniper", "神射手", 20, Effect.SNIPER, 2.00, "np20");
-    add("fatiguew", "乏力", 30, Effect.FATIGUE_WEAPON, 3.00, "np30");
-    add("drevive", "复活", 50, Effect.DRAGON_REVIVE, 1.00, "np30");
+    add("weakbag1", "肌无力 I", 20, Effect.WEAK_BAG, 1, "np_weakbag");
+    add("weakbag2", "肌无力 II", 30, Effect.WEAK_BAG, 2, "np_weakbag");
+    add("smallzombie", "缩小", 30, Effect.SMALL_ZOMBIE, 1.50, "np_smallzombie");
+    add("sniper", "神射手", 20, Effect.SNIPER, 2.00, "np_sniper");
+    add("fatiguew", "乏力", 30, Effect.FATIGUE_WEAPON, 3.00, "np_fatiguew");
+    add("drevive", "复活", 50, Effect.DRAGON_REVIVE, 1.00, "np_drevive");
     add("shield1", "护盾 I", 20, Effect.SHIELD, 5.00, "npshield");
     add("shield2", "护盾 II", 30, Effect.SHIELD, 10.00, "npshield");
     }
