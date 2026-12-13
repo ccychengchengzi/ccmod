@@ -44,14 +44,14 @@ public final class GuiTheme {
     public static final int C_GREEN       = 0xFF5FBF8F;
 
     // ---------- 尺寸 ----------
-    public static final int CARD_W   = 34;
-    public static final int CARD_H   = 40;
-    public static final int GAP      = 3;
-    public static final int LABEL_W  = 22;   // 行标签（◈1 / ◈2 / ◈3）
-    public static final int LEFT_W   = 86;  // 左侧面板宽度
-    public static final int TITLE_H  = 18;
-    public static final int BOTTOM_H = 30;
-    public static final int MARGIN   = 5;
+    public static final int CARD_W   = 28;
+    public static final int CARD_H   = 34;
+    public static final int GAP      = 2;
+    public static final int LABEL_W  = 18;   // 行标签（◈1 / ◈2 / ◈3）
+    public static final int LEFT_W   = 74;  // 左侧面板宽度
+    public static final int TITLE_H  = 16;
+    public static final int BOTTOM_H = 26;
+    public static final int MARGIN   = 4;
 
     /** 分数对应的颜色档位：0=白,1=金,2=橙,3=红 */
     /**
