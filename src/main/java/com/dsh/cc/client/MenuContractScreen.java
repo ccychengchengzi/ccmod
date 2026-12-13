@@ -118,6 +118,8 @@ public class MenuContractScreen extends Screen {
 
     private int hoveredRow = -1;
     private int hoveredCol = -1;
+    /** 当前鼠标悬停的合约（比 (row,col) 更精确，支持同组并排多张卡） */
+    private Contract hoveredContract = null;
 
     public MenuContractScreen(Screen parent, java.util.function.Consumer<List<String>> onDone) {
         super(Component.literal("危机合约"));
@@ -181,21 +183,27 @@ public class MenuContractScreen extends Screen {
         // ---- 列顺序 ----
         //  1) 支援类互斥组（含负分成员）排最左
         //  2) 其余按"最高档位"降序：满 3 档 → 2 档 → 1 档
-        //     （这样 3 档互斥组集中在一起，中间不会穿插 1 档组显得有空缺）
+        //     （3 档组连成一片，视觉上不会中间穿插空档）
         //  3) 同档位数按组内最低分升序
         List<Map.Entry<String, List<Contract>>> orderedGroups = new ArrayList<>(byGroup.entrySet());
         orderedGroups.sort((a, b) -> {
             boolean supA = isSupportGroup(a.getValue());
             boolean supB = isSupportGroup(b.getValue());
-            if (supA != supB) return supA ? -1 : 1;                 // 支援组排最前
+            if (supA != supB) return supA ? -1 : 1;
 
             int ta = maxTierOf(a.getValue());
             int tb = maxTierOf(b.getValue());
-            if (ta != tb) return Integer.compare(tb, ta);           // 最高档位高的在前
+            if (ta != tb) return Integer.compare(tb, ta);
+
+            // 同最高档位：先按"最低档位"降序（3档组 → 2-3档组 → 1-3档组），
+            // 这样"只有 2、3 档"的组会聚在右侧，不会和满 3 档的组混排留下空洞
+            int minTierA = minTierOf(a.getValue());
+            int minTierB = minTierOf(b.getValue());
+            if (minTierA != minTierB) return Integer.compare(minTierB, minTierA);
 
             int na = a.getValue().size();
             int nb = b.getValue().size();
-            if (na != nb) return Integer.compare(nb, na);           // 成员多的在前
+            if (na != nb) return Integer.compare(nb, na);
 
             int minA = a.getValue().stream().mapToInt(Contract::score).min().orElse(0);
             int minB = b.getValue().stream().mapToInt(Contract::score).min().orElse(0);
@@ -425,6 +433,11 @@ public class MenuContractScreen extends Screen {
         // 裁剪：卡片不允许画到网格区域外
         g.enableScissor(gridX + 1, gridY + 1, gridX + gridW - 1, gridY + gridH - 1);
 
+        // 每帧重置悬停状态，避免鼠标移开后仍"记住"上一次的卡片
+        hoveredRow = -1;
+        hoveredCol = -1;
+        hoveredContract = null;
+
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
         int baseX = gridX + GuiTheme.LABEL_W + (int) scrollX;
         int baseY = gridY + 2 + (int) scrollY;
@@ -609,7 +622,8 @@ public class MenuContractScreen extends Screen {
         boolean sel = selected.contains(c.id());
         boolean locked = !sel && (isGroupLocked(c) || isRuleLocked(c));
         boolean hover = !locked && inRect(mx, my, x, y, w, h);
-        if (hover) { hoveredRow = ri; hoveredCol = col; }
+        // 直接记住被悬停的合约本身，避免"同组并排多张卡共用同一列号"导致永远只能选中第一个
+        if (hover) { hoveredRow = ri; hoveredCol = col; hoveredContract = c; }
 
         var tex = sel ? GuiTheme.CARD_SELECTED : locked ? GuiTheme.CARD_LOCKED : GuiTheme.CARD_NORMAL;
         g.blit(tex, x, y, 0, 0, w, h, GuiTheme.CARD_W, GuiTheme.CARD_H);
@@ -889,6 +903,17 @@ public class MenuContractScreen extends Screen {
         return 4;
     }
 
+    /** 该组最低档位（1=10分, 2=20分, 3=30分）；支援组返回 0 */
+    private static int minTierOf(List<Contract> group) {
+        int min = Integer.MAX_VALUE;
+        for (Contract c : group) {
+            if (c.score() <= 0) continue;
+            int t = Math.max(1, Math.min(3, c.score() / 10));
+            min = Math.min(min, t);
+        }
+        return (min == Integer.MAX_VALUE) ? 0 : min;
+    }
+
     /** 该组最高档位（1=10分, 2=20分, 3=30分）；支援组返回 0 */
     private static int maxTierOf(List<Contract> group) {
         int max = 0;
@@ -1002,41 +1027,43 @@ public class MenuContractScreen extends Screen {
             return true;
         }
 
-        // 卡片
-        if (hoveredRow >= 0 && hoveredCol >= 0) {
-            Contract c = contractAt(hoveredRow, hoveredCol);
-            if (c != null) {
-                if (button == 0) {
-                    if (isGroupLocked(c)) return true;
+        // 卡片：优先用 render 时记录的确切合约（支持同组并排多张卡）
+        Contract clicked = hoveredContract;
+        if (clicked == null && hoveredRow >= 0 && hoveredCol >= 0) {
+            clicked = contractAt(hoveredRow, hoveredCol);
+        }
+        if (clicked != null) {
+            Contract c = clicked;
+            if (button == 0) {
+                if (isGroupLocked(c)) return true;
 
-                    boolean adding = !selected.contains(c.id());
+                boolean adding = !selected.contains(c.id());
 
-                    // ---- 规则 2：进阶系统需要 520 分才能选择 ----
-                    if (adding && ContractRegistry.isAdv(c.effect())
-                            && !ContractRegistry.advUnlocked(ContractRegistry.mainScore(selected))) {
-                        flash("需要 " + ContractRegistry.ADV_UNLOCK_SCORE + " 分才能解锁进阶系统");
-                        return true;
-                    }
-
-                    // ---- 规则 3：选了任意进阶词条，才开放新约 ----
-                    if (adding && ContractRegistry.isNewPact(c.effect())
-                            && !ContractRegistry.newPactUnlocked(selected)) {
-                        flash("请先选择一个进阶词条");
-                        return true;
-                    }
-
-                    // ---- 规则 1：加入后总分不能超过 980（负分不受限制）----
-                    if (adding && ContractRegistry.scoreAfterAdd(selected, c) < 0) {
-                        flash("风险分已达上限 " + ContractRegistry.SCORE_CAP + "，无法再加 " + c.score() + " 分");
-                        return true;
-                    }
-
-                    if (!selected.add(c.id())) selected.remove(c.id());
-                } else if (button == 1) {
-                    selected.remove(c.id());
+                // ---- 规则 2：进阶系统需要 520 分才能选择 ----
+                if (adding && ContractRegistry.isAdv(c.effect())
+                        && !ContractRegistry.advUnlocked(ContractRegistry.mainScore(selected))) {
+                    flash("需要 " + ContractRegistry.ADV_UNLOCK_SCORE + " 分才能解锁进阶系统");
+                    return true;
                 }
-                return true;
+
+                // ---- 规则 3：选了任意进阶词条，才开放新约 ----
+                if (adding && ContractRegistry.isNewPact(c.effect())
+                        && !ContractRegistry.newPactUnlocked(selected)) {
+                    flash("请先选择一个进阶词条");
+                    return true;
+                }
+
+                // ---- 规则 1：加入后总分不能超过 980（负分不受限制）----
+                if (adding && ContractRegistry.scoreAfterAdd(selected, c) < 0) {
+                    flash("风险分已达上限 " + ContractRegistry.SCORE_CAP + "，无法再加 " + c.score() + " 分");
+                    return true;
+                }
+
+                if (!selected.add(c.id())) selected.remove(c.id());
+            } else if (button == 1) {
+                selected.remove(c.id());
             }
+            return true;
         }
 
         int cy = bottomY + (GuiTheme.BOTTOM_H - 16) / 2;
