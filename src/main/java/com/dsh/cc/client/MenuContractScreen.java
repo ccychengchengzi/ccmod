@@ -34,14 +34,14 @@ public class MenuContractScreen extends Screen {
         Row(int score) {
             this.score = score;
             // 0=支援行  1..4 = 10/20/30/40 分档
-            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(4, score / 10));
+            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(3, score / 10));
         }
     }
 
     private static final class Slot {
         final String group;
         /** 下标 0 = 支援行，1..3 = 10/20/30 分档，4 = 40+ 分档 */
-        final Contract[] byScore = new Contract[5];
+        final Contract[] byScore = new Contract[4];   // 0=支援行, 1..3 = 10/20/30 分
         Slot(String group) { this.group = group; }
     }
 
@@ -113,7 +113,7 @@ public class MenuContractScreen extends Screen {
         singleByTier.clear();
         rows.clear();
         // 顺序：10 / 20 / 30 / 40 分档，最后是支援行（tier=0）
-        for (int s = 1; s <= 4; s++) rows.add(new Row(s * 10));
+        for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));
 
         Map<String, Slot> groupSlots = new LinkedHashMap<>();
@@ -173,7 +173,7 @@ public class MenuContractScreen extends Screen {
         for (Map.Entry<String, List<Contract>> en : orderedGroups) {
             Slot s = new Slot(en.getKey());
             for (Contract c : en.getValue()) {
-                int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(4, c.score() / 10));
+                int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
                 s.byScore[sc] = c;
             }
             groupSlots.put(en.getKey(), s);
@@ -183,16 +183,16 @@ public class MenuContractScreen extends Screen {
         // ---- 3. 单档词条：按 tier 分组，每个 tier 一个列表（列内纵向排列）----
         // 规则：同样的 tier，第 k 个词条固定在第 k 列，保证跨行严格对齐
         singleByTier.clear();
-        for (int tier = 0; tier <= 4; tier++) singleByTier.put(tier, new ArrayList<>());
+        for (int tier = 0; tier <= 3; tier++) singleByTier.put(tier, new ArrayList<>());
         for (Contract c : singles) {
             int sc = (c.isSupport() || c.score() < 0) ? 0
-                    : Math.max(1, Math.min(4, c.score() / 10));
+                    : Math.max(1, Math.min(3, c.score() / 10));
             singleByTier.get(sc).add(c);
         }
 
         // 单档词条需要的最大列数
         maxSingleCols = 0;
-        for (int tier = 0; tier <= 4; tier++) {
+        for (int tier = 0; tier <= 3; tier++) {
             maxSingleCols = Math.max(maxSingleCols, singleByTier.get(tier).size());
         }
 
