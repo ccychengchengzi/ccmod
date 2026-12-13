@@ -99,9 +99,8 @@ public final class GuiTheme {
 
     public static ResourceLocation tierDiamond(int tier) {
         return switch (tier) {
-            case 3 -> DIAMOND_RED;
-            case 2 -> DIAMOND_GOLD;
-            case 1 -> DIAMOND_GOLD;
+            case 4, 3 -> DIAMOND_RED;
+            case 2, 1 -> DIAMOND_GOLD;
             default -> DIAMOND_BLUE;
         };
     }
