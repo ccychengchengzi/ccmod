@@ -480,7 +480,9 @@ public class ContractScreen extends Screen {
 
         // 规则提示 / 解锁状态（画在已选图标右侧，总计左侧）
         int tier = GuiTheme.scoreTier(run.score());
-        String sc = String.valueOf(run.score());
+        int capNow = ContractRegistry.SCORE_CAP;
+        boolean atCap = run.score() >= capNow;
+        String sc = atCap ? (capNow + "+") : String.valueOf(run.score());
         int tx = bx + bw - 76;
 
         String hint = null;
@@ -490,15 +492,16 @@ public class ContractScreen extends Screen {
             hintColor = 0xFFFF6B6B;
         } else {
             int mainCur = ContractRegistry.mainScore(run.ids);
-            int newPactCur = run.score() - mainCur;   // 新约额外分
             if (!ContractRegistry.advUnlocked(mainCur)) {
-                hint = "主词条 " + mainCur + "/" + ContractRegistry.SCORE_CAP
-                        + " · 进阶 " + (ContractRegistry.ADV_UNLOCK_SCORE - mainCur) + " 分后解锁";
+                hint = "进阶 " + (ContractRegistry.ADV_UNLOCK_SCORE - mainCur) + " 分后解锁";
             } else if (!ContractRegistry.newPactUnlocked(run.ids)) {
                 hint = "进阶已解锁 · 选一个进阶词条开放新约";
                 hintColor = 0xFFE8B04B;
+            } else if (atCap) {
+                hint = "已达上限 " + capNow + " · 只能选支援";
+                hintColor = 0xFFFF6B6B;
             } else {
-                hint = "新约已开放 " + newPactCur + "/" + ContractRegistry.newPactMaxScore();
+                hint = "还可加 " + (capNow - run.score()) + " 分";
                 hintColor = 0xFF7EC8FF;
             }
         }
@@ -511,7 +514,8 @@ public class ContractScreen extends Screen {
             }
         }
 
-        g.drawString(font, sc, tx, bottomY + 8, GuiTheme.tierColor(tier), true);
+        g.drawString(font, sc, tx, bottomY + 8,
+                atCap ? 0xFFFF6B6B : GuiTheme.tierColor(tier), true);
 
         // 开始行动（小按钮）
         int gx = bx + bw - 48;
@@ -583,10 +587,9 @@ public class ContractScreen extends Screen {
                         hintUntil = System.currentTimeMillis() + 2000L;
                         return true;
                     }
-                    // 规则 1：主词条总分不超 980（新约 190 分额外计算，不占额度）
-                    if (adding && ContractRegistry.isMainContract(c.effect())
-                            && mainCur + c.score() > ContractRegistry.SCORE_CAP) {
-                        hintMsg = "风险分已达上限 " + ContractRegistry.SCORE_CAP;
+                    // 规则 1：加入后总分不能超过 980（负分不受限制）
+                    if (adding && ContractRegistry.scoreAfterAdd(run.ids, c) < 0) {
+                        hintMsg = "风险分已达上限 " + ContractRegistry.SCORE_CAP + "，无法再加 " + c.score() + " 分";
                         hintUntil = System.currentTimeMillis() + 2000L;
                         return true;
                     }
