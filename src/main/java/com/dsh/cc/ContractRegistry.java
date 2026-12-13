@@ -252,6 +252,29 @@ public final class ContractRegistry {
         return !isSupportEffect(e) && !isAdv(e) && !isNewPact(e);
     }
 
+    /**
+     * 检查"再选一个词条"后是否会超上限。
+     *
+     * 规则：
+     *   - 正分词条（任何类型，含新约）：加上后总分不能超过 SCORE_CAP
+     *   - 负分词条（支援）：永远允许，因为它只会降低总分
+     *
+     * @param selectedIds 当前已选
+     * @param c           准备加入的词条
+     * @return 加入后的总分；超过上限时返回 -1
+     */
+    public static int scoreAfterAdd(Collection<String> selectedIds, Contract c) {
+        int total = 0;
+        for (String id : selectedIds) {
+            Contract x = BY_ID.get(id);
+            if (x != null) total += x.score();
+        }
+        int after = total + c.score();
+        // 正分才会触碰上限；负分（支援）随便选
+        if (c.score() > 0 && after > SCORE_CAP) return -1;
+        return after;
+    }
+
     /** 支援类效果 */
     private static boolean isSupportEffect(Effect e) {
         return switch (e) {
