@@ -133,8 +133,8 @@ public final class ContractRegistry {
         add("night1", "入夜 I", 10, Effect.NIGHT, 0.25, "nighttime");
         add("night2", "入夜 II", 20, Effect.NIGHT, 0.45, "nighttime");
         add("night3", "永夜", 30, Effect.NIGHT, 1.00, "nighttime");
-        add("fog", "迷雾", 10, Effect.FOG, 64.00, "sight");
-        add("dark", "黑暗", 20, Effect.DARK, 32.00, "sight");
+        add("fog", "迷雾", 10, Effect.FOG, 64.00, "fogdark");
+        add("dark", "黑暗", 20, Effect.DARK, 32.00, "fogdark");
         add("ore", "贫瘠", 20, Effect.ORE, 0.50, null);
         add("noenc", "禁附", 20, Effect.NO_ENCHANT, 1.00, null);
         add("seal", "封印", 30, Effect.SEAL, 1.00, null);
@@ -145,14 +145,14 @@ public final class ContractRegistry {
         add("adds", "群龙", 30, Effect.DRAGON_ADDS, 1.00, null);
 
         // ================= E 规则变更 =================
-        add("hardcore", "极限模式", 30, Effect.HARDCORE, 1.00, "immortal");
+        add("hardcore", "极限模式", 30, Effect.HARDCORE, 1.00, null);
 
         // ================= S 支援（负分） =================
         add("supfood", "前线补给", -10, Effect.SUP_FOOD, 16, "supfood");
         add("supgear", "工坊援助", -20, Effect.SUP_GEAR, 1, "supgear");
-        add("supnight", "侦察支援", -10, Effect.SUP_NIGHTVISION, 1, "sight");
+        add("supnight", "侦察支援", -10, Effect.SUP_NIGHTVISION, 1, "supnight");
         add("suptorch", "应急储备", -20, Effect.SUP_TORCH, 32, "suptorch");
-        add("suprevive", "返魂之约", -30, Effect.SUP_REVIVE, 1, "immortal");
+        add("suprevive", "返魂之约", -30, Effect.SUP_REVIVE, 1, "suprevive");
         add("dayhelp", "白日", -30, Effect.SUP_DAY, 1, "nighttime");
 
         // ======================= S 支援（第二批：战斗类）=======================
@@ -170,14 +170,14 @@ public final class ContractRegistry {
     add("adv2", "进阶 II", 0, Effect.ADV_PLAYER, 0.50, "adv");
 
     // ======================= X 扩展（0 分，||| 右侧）=======================
-    add("weakbag1", "肌无力 I", 20, Effect.WEAK_BAG, 1, "weakbag");
-    add("weakbag2", "肌无力 II", 30, Effect.WEAK_BAG, 2, "weakbag");
-    add("smallzombie", "缩小", 30, Effect.SMALL_ZOMBIE, 1.50, "smallzombie");
-    add("sniper", "神射手", 20, Effect.SNIPER, 2.00, "sniper");
-    add("fatiguew", "乏力", 30, Effect.FATIGUE_WEAPON, 3.00, "fatiguew");
-    add("drevive", "复活", 50, Effect.DRAGON_REVIVE, 1.00, "drevive");
-    add("shield1", "护盾 I", 20, Effect.SHIELD, 5.00, "shield");
-    add("shield2", "护盾 II", 30, Effect.SHIELD, 10.00, "shield");
+    add("weakbag1", "肌无力 I", 20, Effect.WEAK_BAG, 1, "np20");
+    add("weakbag2", "肌无力 II", 30, Effect.WEAK_BAG, 2, "np30");
+    add("smallzombie", "缩小", 30, Effect.SMALL_ZOMBIE, 1.50, "np30");
+    add("sniper", "神射手", 20, Effect.SNIPER, 2.00, "np20");
+    add("fatiguew", "乏力", 30, Effect.FATIGUE_WEAPON, 3.00, "np30");
+    add("drevive", "复活", 50, Effect.DRAGON_REVIVE, 1.00, "np30");
+    add("shield1", "护盾 I", 20, Effect.SHIELD, 5.00, "npshield");
+    add("shield2", "护盾 II", 30, Effect.SHIELD, 10.00, "npshield");
     }
 
     private static void add(String id, String name, int score, Effect effect, double value, String group) {
