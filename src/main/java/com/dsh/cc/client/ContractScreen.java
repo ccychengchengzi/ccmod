@@ -489,14 +489,16 @@ public class ContractScreen extends Screen {
             hint = hintMsg;
             hintColor = 0xFFFF6B6B;
         } else {
-            int cur = run.score();
-            if (!ContractRegistry.advUnlocked(cur)) {
-                hint = "进阶 " + (ContractRegistry.ADV_UNLOCK_SCORE - cur) + " 分后解锁";
+            int mainCur = ContractRegistry.mainScore(run.ids);
+            int newPactCur = run.score() - mainCur;   // 新约额外分
+            if (!ContractRegistry.advUnlocked(mainCur)) {
+                hint = "主词条 " + mainCur + "/" + ContractRegistry.SCORE_CAP
+                        + " · 进阶 " + (ContractRegistry.ADV_UNLOCK_SCORE - mainCur) + " 分后解锁";
             } else if (!ContractRegistry.newPactUnlocked(run.ids)) {
-                hint = "进阶已解锁 · 选完进阶开放新约";
+                hint = "进阶已解锁 · 选一个进阶词条开放新约";
                 hintColor = 0xFFE8B04B;
             } else {
-                hint = "进阶已解锁 · 新约已开放";
+                hint = "新约已开放 " + newPactCur + "/" + ContractRegistry.newPactMaxScore();
                 hintColor = 0xFF7EC8FF;
             }
         }
@@ -565,24 +567,25 @@ public class ContractScreen extends Screen {
             if (c != null) {
                 if (button == 0) {
                     boolean adding = !run.ids.contains(c.id());
-                    int cur = run.score();
+                    int mainCur = ContractRegistry.mainScore(run.ids);   // 只算主词条
 
-                    // 规则 2：进阶需 520 分
+                    // 规则 2：主词条积分达 520 才解锁进阶
                     if (adding && ContractRegistry.isAdv(c.effect())
-                            && !ContractRegistry.advUnlocked(cur)) {
+                            && !ContractRegistry.advUnlocked(mainCur)) {
                         hintMsg = "需要 " + ContractRegistry.ADV_UNLOCK_SCORE + " 分才能解锁进阶系统";
                         hintUntil = System.currentTimeMillis() + 2000L;
                         return true;
                     }
-                    // 规则 3：进阶选完才能选新约
+                    // 规则 3：选中任意一个进阶词条，即开放新约
                     if (adding && ContractRegistry.isNewPact(c.effect())
                             && !ContractRegistry.newPactUnlocked(run.ids)) {
-                        hintMsg = "请先选完所有进阶词条";
+                        hintMsg = "请先选择一个进阶词条";
                         hintUntil = System.currentTimeMillis() + 2000L;
                         return true;
                     }
-                    // 规则 1：总分不超 980
-                    if (adding && cur + c.score() > ContractRegistry.SCORE_CAP) {
+                    // 规则 1：主词条总分不超 980（新约 190 分额外计算，不占额度）
+                    if (adding && ContractRegistry.isMainContract(c.effect())
+                            && mainCur + c.score() > ContractRegistry.SCORE_CAP) {
                         hintMsg = "风险分已达上限 " + ContractRegistry.SCORE_CAP;
                         hintUntil = System.currentTimeMillis() + 2000L;
                         return true;
