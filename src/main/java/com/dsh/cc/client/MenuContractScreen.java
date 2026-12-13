@@ -581,9 +581,13 @@ public class MenuContractScreen extends Screen {
         outline(g, pageX, bottomY, pageW, GuiTheme.BOTTOM_H, GuiTheme.C_PANEL_EDGE);
 
         int score = score();
+        int cap = ContractRegistry.SCORE_CAP;
         g.drawString(font, "总计", pageX + 8, bottomY + 10, GuiTheme.C_TEXT_MUTED, false);
-        g.drawString(font, String.valueOf(score), pageX + 32, bottomY + 8,
-                GuiTheme.tierColor(GuiTheme.scoreTier(score)), true);
+        // 分数 >= 上限时显示 "980 (上限)" 并变红，避免"显示 980 却还能加"的困惑
+        boolean atCap = score >= cap;
+        String scoreTxt = atCap ? (cap + "+") : String.valueOf(score);
+        g.drawString(font, scoreTxt, pageX + 32, bottomY + 8,
+                atCap ? 0xFFFF6B6B : GuiTheme.tierColor(GuiTheme.scoreTier(score)), true);
 
         // 清空
         int cx = pageX + 70;
@@ -593,20 +597,23 @@ public class MenuContractScreen extends Screen {
         outline(g, cx, cy, 40, 16, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
-        // 左下角：主词条分数上限进度 + 解锁提示
-        int cur = ContractRegistry.mainScore(selected);   // 只算主词条
+        // 左下角：总分上限进度 + 解锁提示
+        int total = score();                                // 全部词条（含支援负分）
+        int cur = ContractRegistry.mainScore(selected);     // 主词条分（进阶解锁判断用）
         int cap = ContractRegistry.SCORE_CAP;
 
-        // 分数上限进度条
+        // 分数上限进度条：显示【总分】，达到 980 变红
         int barX = pageX + 118;
         int barY = bottomY + 6;
         int barW = 120;
         g.fill(barX, barY, barX + barW, barY + 5, 0xFF2A2119);
-        int fillW = (int) (barW * Math.min(1.0, Math.max(0, cur) / (double) cap));
+        int fillW = (int) (barW * Math.min(1.0, Math.max(0, total) / (double) cap));
         g.fill(barX, barY, barX + fillW, barY + 5,
-                cur >= cap - 30 ? 0xFFFF6B6B : cur >= ContractRegistry.ADV_UNLOCK_SCORE ? 0xFFE8B04B : 0xFF6BA8E8);
+                total >= cap ? 0xFFFF6B6B
+                        : cur >= ContractRegistry.ADV_UNLOCK_SCORE ? 0xFFE8B04B : 0xFF6BA8E8);
         outline(g, barX, barY, barW, 5, 0xFF3A2E24);
-        g.drawString(font, cur + " / " + cap, barX + barW + 6, barY - 2, GuiTheme.C_TEXT_MUTED, false);
+        g.drawString(font, total + " / " + cap, barX + barW + 6, barY - 2,
+                total >= cap ? 0xFFFF6B6B : GuiTheme.C_TEXT_MUTED, false);
 
         // 提示行：优先显示临时 flash，否则显示当前解锁状态
         String hint;
@@ -620,9 +627,11 @@ public class MenuContractScreen extends Screen {
         } else if (!ContractRegistry.newPactUnlocked(selected)) {
             hint = "进阶已解锁 · 选择一个进阶词条后开放新约";
             hintColor = 0xFFE8B04B;
+        } else if (total >= cap) {
+            hint = "已达上限 " + cap + " · 只能选支援（负分）";
+            hintColor = 0xFFFF6B6B;
         } else {
-            int newPactCur = score() - cur;   // 新约额外分
-            hint = "新约已开放 " + newPactCur + " / " + ContractRegistry.newPactMaxScore();
+            hint = "新约已开放 · 还可加 " + (cap - total) + " 分";
             hintColor = 0xFF7EC8FF;
         }
         g.drawString(font, hint, barX, barY + 9, hintColor, false);
@@ -824,10 +833,9 @@ public class MenuContractScreen extends Screen {
                         return true;
                     }
 
-                    // ---- 规则 1：主词条总分不能超过 980（新约是额外加分，不占额度）----
-                    if (adding && ContractRegistry.isMainContract(c.effect())
-                            && ContractRegistry.mainScore(selected) + c.score() > ContractRegistry.SCORE_CAP) {
-                        flash("风险分已达上限 " + ContractRegistry.SCORE_CAP);
+                    // ---- 规则 1：加入后总分不能超过 980（负分不受限制）----
+                    if (adding && ContractRegistry.scoreAfterAdd(selected, c) < 0) {
+                        flash("风险分已达上限 " + ContractRegistry.SCORE_CAP + "，无法再加 " + c.score() + " 分");
                         return true;
                     }
 
