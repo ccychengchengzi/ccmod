@@ -85,6 +85,8 @@ public class MenuContractScreen extends Screen {
     private int maxSingleCols = 0;
     /** 互斥组占用的总列数（每组按"同档最多成员数"累加） */
     private int groupCols = 0;
+    /** 扩展区（||| 及之后）的固定起始列：所有行相同，保证垂直对齐 */
+    private int extStartCol = 0;
     private final List<Row> rows = new ArrayList<>();
     private final Set<String> selected = new LinkedHashSet<>();
     /** 进阶词条（0 分，显示在 2 分行末尾） */
@@ -243,6 +245,19 @@ public class MenuContractScreen extends Screen {
         groupCols = 0;
         for (Slot s : slots) groupCols += slotColSpan(s);
 
+        // 扩展区起始列 = 所有行中「互斥组+单选」最多的那一行的列数
+        // （取最大值，保证任何一行的扩展区都不会和左侧内容重叠）
+        int maxLeftCols = 0;
+        for (Row row : rows) {
+            int n = 0;
+            for (Slot slot : slots) n += slot.byScore[row.tier].size();
+            for (int k = 0; k < maxSingleCols; k++) {
+                if (singleAt(row.tier, k) != null) n++;
+            }
+            if (n > maxLeftCols) maxLeftCols = n;
+        }
+        extStartCol = maxLeftCols;
+
         // ---- 4. 扩展词条：||| 右侧，按【固定顺序】排列 ----
         // 顺序（左 → 右）：
         //   1. np20   肌无力I / 神射手        （20 分互斥，横向并排）
@@ -298,29 +313,22 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
-        // 每行紧凑排布 → 总宽度取"最宽的一行"的实际卡片数
+        // 总宽度 = max(左侧最大列数, 扩展区起点 + ||| + 扩展词条数)
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxCols = 1;
-        for (int ri = 0; ri < rows.size(); ri++) {
-            Row row = rows.get(ri);
-            int n = 0;
-            // A. 互斥组：本行实际有内容的
-            for (Slot slot : slots) n += slot.byScore[row.tier].size();
-            // B. 单选
-            for (int k = 0; k < maxSingleCols; k++) {
-                if (singleAt(row.tier, k) != null) n++;
-            }
-            // C. ||| + 扩展
-            if (!extGroups.isEmpty()) {
-                int extN = 0;
+        int maxCols = extStartCol;
+        if (!extGroups.isEmpty()) {
+            int extMax = 0;
+            for (int ri = 0; ri < rows.size(); ri++) {
+                int n = 0;
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
-                    if (ac != null && advRowOf(ac) == ri) extN++;
+                    if (ac != null && advRowOf(ac) == ri) n++;
                 }
-                if (extN > 0) n += 1 + extN;
+                if (n > extMax) extMax = n;
             }
-            if (n > maxCols) maxCols = n;
+            if (extMax > 0) maxCols = Math.max(maxCols, extStartCol + 1 + extMax);
         }
+        if (maxCols < 1) maxCols = 1;
         contentW = maxCols * perCard;
         com.dsh.cc.ContingencyContract.LOG.info("[CC] 每行独立布局 maxCols={} contentW={} gridW={}",
                 maxCols, contentW, gridW);
@@ -480,14 +488,15 @@ public class MenuContractScreen extends Screen {
             }
 
             // =============================================================
-            // 三段式布局（每段内部紧凑，段间不留空位）：
+            // 布局：[互斥组] [单选]  ┊  ┊  ||| [扩展1] [扩展2] ...
+            //                       ↑   ↑
+            //                    弹性留白  扩展区起点固定
             //
-            //   [互斥组] │ [单选] │ ||| [扩展]
-            //
-            // 关键改动：
-            //   · 每段的宽度按【本行实际有内容的组数】计算，不为空档位预留列
-            //   · 扩展区仍然固定在最后，但它前面不留空 —— 各段紧挨着排列
-            //   · 这样同一行的卡片连续无空隙，视觉上最紧凑
+            // 做法：
+            //   · 互斥组 + 单选：从左侧紧凑排列（无空隙）
+            //   · 扩展区：起点固定在 extStartCol，所有行相同 → 天然对齐
+            //   · 两者之间的空隙用"弹性留白"填充（只在这一行是空的）
+            //     因为是背景色，视觉上不突兀
             // =============================================================
             int cursor = 0;
 
@@ -509,28 +518,29 @@ public class MenuContractScreen extends Screen {
                 }
             }
 
-            // ---- C. 扩展区：起点固定，||| 后每条占一列 ----
+            // ---- C. 扩展区：起点固定为 extStartCol ----
             if (!extGroups.isEmpty()) {
-                // 本行有哪些扩展词条
                 List<Contract> rowExt = new ArrayList<>();
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
                     if (ac != null && advRowOf(ac) == ri) rowExt.add(ac);
                 }
 
-                // 只有本行真的有扩展词条时，才画分隔符并占一列
                 if (!rowExt.isEmpty()) {
-                    int sepX = baseX + cursor * perCard;
+                    int extCol = extStartCol;    // 所有行一致的固定起点
+
+                    // 分隔符
+                    int sepX = baseX + extCol * perCard;
                     g.drawString(font, "|||",
                             sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
                     g.blit(GuiTheme.DIAMOND_PURPLE,
                             sepX + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
                             0, 0, 16, 16, 16, 16);
-                    cursor++;
+                    extCol++;
 
                     for (Contract ac : rowExt) {
-                        drawCard(g, font, ac, baseX + cursor * perCard, y, mx, my, ri, cursor);
-                        cursor++;
+                        drawCard(g, font, ac, baseX + extCol * perCard, y, mx, my, ri, extCol);
+                        extCol++;
                     }
                 }
             }
@@ -766,7 +776,8 @@ public class MenuContractScreen extends Screen {
             Contract c = singleAt(row.tier, k);
             if (c != null) rowCards.add(c);
         }
-        // C. ||| + 扩展
+
+        // C. 扩展区：固定在 extStartCol，前面补齐 null
         if (!extGroups.isEmpty()) {
             List<Contract> rowExt = new ArrayList<>();
             for (String key : extGroups) {
@@ -774,7 +785,8 @@ public class MenuContractScreen extends Screen {
                 if (ac != null && advRowOf(ac) == ri) rowExt.add(ac);
             }
             if (!rowExt.isEmpty()) {
-                rowCards.add(null);   // ||| 占一列
+                while (rowCards.size() < extStartCol) rowCards.add(null);
+                rowCards.add(null);          // |||
                 rowCards.addAll(rowExt);
             }
         }
