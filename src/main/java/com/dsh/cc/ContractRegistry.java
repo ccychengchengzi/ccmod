@@ -130,8 +130,8 @@ public final class ContractRegistry {
         // ================= C 环境与进程 =================
         // 永夜四档：-3(白天+50%) / 1(夜晚+50%) / 2(夜晚+75%) / 3(永夜)
 
-        add("night1", "入夜 I", 10, Effect.NIGHT, 0.50, "nighttime");
-        add("night2", "入夜 II", 20, Effect.NIGHT, 0.75, "nighttime");
+        add("night1", "入夜 I", 10, Effect.NIGHT, 0.25, "nighttime");
+        add("night2", "入夜 II", 20, Effect.NIGHT, 0.45, "nighttime");
         add("night3", "永夜", 30, Effect.NIGHT, 1.00, "nighttime");
         add("fog", "迷雾", 10, Effect.FOG, 64.00, "sight");
         add("dark", "黑暗", 20, Effect.DARK, 32.00, "sight");
