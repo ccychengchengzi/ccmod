@@ -295,9 +295,11 @@ public class MenuContractScreen extends Screen {
         infoH = leftY + leftH - infoY;
 
         // 每行独立排布 → 总宽度取"最宽的那一行"的实际卡片数
+        // 注意：这里必须用"行索引 ri"，与 renderGrid / advRowOf 保持一致
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
         int maxCols = 1;
-        for (Row row : rows) {
+        for (int ri = 0; ri < rows.size(); ri++) {
+            Row row = rows.get(ri);
             int n = 0;
             // A. 互斥组
             for (Slot slot : slots) n += slot.byScore[row.tier].size();
@@ -305,13 +307,14 @@ public class MenuContractScreen extends Screen {
             for (int k = 0; k < maxSingleCols; k++) {
                 if (singleAt(row.tier, k) != null) n++;
             }
-            // C. ||| + 扩展
+            // C. ||| + 扩展（只有本行真有扩展词条时才占分隔列）
             if (!extGroups.isEmpty()) {
-                n += 1;
+                int extN = 0;
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
-                    if (ac != null && advRowOf(ac) == row.tier) n++;
+                    if (ac != null && advRowOf(ac) == ri) extN++;
                 }
+                if (extN > 0) n += 1 + extN;   // ||| 1 列 + 扩展词条
             }
             if (n > maxCols) maxCols = n;
         }
@@ -503,25 +506,27 @@ public class MenuContractScreen extends Screen {
 
             // ---- C. 扩展区（||| + 进阶/新约）----
             if (!extGroups.isEmpty()) {
-                // 分隔符只在第 2、3 行画
-                if (ri == 1 || ri == 2) {
+                // 本行有哪些扩展词条
+                List<Contract> rowExt = new ArrayList<>();
+                for (String key : extGroups) {
+                    Contract ac = extByGroup.get(key);
+                    if (ac != null && advRowOf(ac) == ri) rowExt.add(ac);
+                }
+
+                // 只有本行真的有扩展词条时，才画分隔符并占一列
+                if (!rowExt.isEmpty()) {
                     int sepX = baseX + cursor * perCard;
-                    if (ri == 1) {
-                        g.drawString(font, "|||",
-                                sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
-                    }
+                    g.drawString(font, "|||",
+                            sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
                     g.blit(GuiTheme.DIAMOND_PURPLE,
                             sepX + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
                             0, 0, 16, 16, 16, 16);
-                }
-                cursor++;   // ||| 占 1 列
-
-                for (String key : extGroups) {
-                    Contract ac = extByGroup.get(key);
-                    if (ac == null) continue;
-                    if (advRowOf(ac) != ri) continue;   // 不属于本行
-                    drawCard(g, font, ac, baseX + cursor * perCard, y, mx, my, ri, cursor);
                     cursor++;
+
+                    for (Contract ac : rowExt) {
+                        drawCard(g, font, ac, baseX + cursor * perCard, y, mx, my, ri, cursor);
+                        cursor++;
+                    }
                 }
             }
         }
@@ -756,14 +761,16 @@ public class MenuContractScreen extends Screen {
             Contract c = singleAt(row.tier, k);
             if (c != null) rowCards.add(c);
         }
-        // C. ||| 占位 + 扩展
+        // C. ||| 占位 + 扩展（只有本行真有扩展词条时才有分隔列）
         if (!extGroups.isEmpty()) {
-            rowCards.add(null);   // ||| 占一列
+            List<Contract> rowExt = new ArrayList<>();
             for (String key : extGroups) {
                 Contract ac = extByGroup.get(key);
-                if (ac == null) continue;
-                if (advRowOf(ac) != ri) continue;
-                rowCards.add(ac);
+                if (ac != null && advRowOf(ac) == ri) rowExt.add(ac);
+            }
+            if (!rowExt.isEmpty()) {
+                rowCards.add(null);   // ||| 占一列
+                rowCards.addAll(rowExt);
             }
         }
 
