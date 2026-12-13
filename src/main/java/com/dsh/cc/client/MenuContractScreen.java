@@ -33,17 +33,16 @@ public class MenuContractScreen extends Screen {
         final List<Contract> fallback = new ArrayList<>();
         Row(int score) {
             this.score = score;
-            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(3, score / 10));
+            // 0=支援行  1..4 = 10/20/30/40 分档
+            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(4, score / 10));
         }
     }
 
     private static final class Slot {
         final String group;
-        final Contract[] byScore = new Contract[4];
-        /** 堆叠列：同一列同一行最多放 2 个词条，这是第二个 */
-        final Contract[] stackSecond = new Contract[4];
+        /** 下标 0 = 支援行，1..3 = 10/20/30 分档，4 = 40+ 分档 */
+        final Contract[] byScore = new Contract[5];
         Slot(String group) { this.group = group; }
-        boolean isStack() { return group == null; }
     }
 
     private static final String[] ALIGN_GROUPS =
@@ -113,7 +112,8 @@ public class MenuContractScreen extends Screen {
         slots.clear();
         singleByTier.clear();
         rows.clear();
-        for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
+        // 顺序：10 / 20 / 30 / 40 分档，最后是支援行（tier=0）
+        for (int s = 1; s <= 4; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));
 
         Map<String, Slot> groupSlots = new LinkedHashMap<>();
@@ -150,24 +150,30 @@ public class MenuContractScreen extends Screen {
             list.sort((a, b) -> Integer.compare(a.score(), b.score()));
         }
 
-        // ---- 列顺序：先按"组内档位数"降序（3 档组 → 2 档组 → 1 档组），
-        //      同档位数的组内部再按最低分升序。
-        //      这样 3 档互斥（I/II/III）的组全部相邻，2 档互斥（I/II）的组也全部相邻。
+        // ---- 列顺序 ----
+        //  1) 支援类互斥组（含负分成员）排最左
+        //  2) 其余按档位数降序：4 档 → 3 档 → 2 档 → 1 档
+        //  3) 同档位数按组内最低分升序
         List<Map.Entry<String, List<Contract>>> orderedGroups = new ArrayList<>(byGroup.entrySet());
         orderedGroups.sort((a, b) -> {
+            boolean supA = isSupportGroup(a.getValue());
+            boolean supB = isSupportGroup(b.getValue());
+            if (supA != supB) return supA ? -1 : 1;                 // 支援组排最前
+
             int na = a.getValue().size();
             int nb = b.getValue().size();
-            if (na != nb) return Integer.compare(nb, na);          // 档位多的排前面（降序）
+            if (na != nb) return Integer.compare(nb, na);           // 档位多的排前面
+
             int minA = a.getValue().stream().mapToInt(Contract::score).min().orElse(0);
             int minB = b.getValue().stream().mapToInt(Contract::score).min().orElse(0);
-            return Integer.compare(minA, minB);                    // 同档位数按最低分升序
+            return Integer.compare(minA, minB);
         });
 
         // ---- 2. 为每个互斥组建列（一列 = 一个 group）----
         for (Map.Entry<String, List<Contract>> en : orderedGroups) {
             Slot s = new Slot(en.getKey());
             for (Contract c : en.getValue()) {
-                int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
+                int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(4, c.score() / 10));
                 s.byScore[sc] = c;
             }
             groupSlots.put(en.getKey(), s);
@@ -177,16 +183,16 @@ public class MenuContractScreen extends Screen {
         // ---- 3. 单档词条：按 tier 分组，每个 tier 一个列表（列内纵向排列）----
         // 规则：同样的 tier，第 k 个词条固定在第 k 列，保证跨行严格对齐
         singleByTier.clear();
-        for (int tier = 0; tier <= 3; tier++) singleByTier.put(tier, new ArrayList<>());
+        for (int tier = 0; tier <= 4; tier++) singleByTier.put(tier, new ArrayList<>());
         for (Contract c : singles) {
             int sc = (c.isSupport() || c.score() < 0) ? 0
-                    : Math.max(1, Math.min(3, c.score() / 10));
+                    : Math.max(1, Math.min(4, c.score() / 10));
             singleByTier.get(sc).add(c);
         }
 
         // 单档词条需要的最大列数
         maxSingleCols = 0;
-        for (int tier = 0; tier <= 3; tier++) {
+        for (int tier = 0; tier <= 4; tier++) {
             maxSingleCols = Math.max(maxSingleCols, singleByTier.get(tier).size());
         }
 
@@ -390,7 +396,7 @@ public class MenuContractScreen extends Screen {
                 g.blit(GuiTheme.DIAMOND_BLUE, gridX + 2, y + 14, 0, 0, 16, 16, 16, 16);
                 g.drawString(font, "援", gridX + 6, y + 18, 0xFFB9F0D5, false);
             } else {
-                g.blit(GuiTheme.tierDiamond(ri), gridX + 2, y + 14, 0, 0, 16, 16, 16, 16);
+                g.blit(GuiTheme.tierDiamond(row.tier), gridX + 2, y + 14, 0, 0, 16, 16, 16, 16);
                 String lab = String.valueOf(row.score);
                 g.drawString(font, lab, gridX + 4 + (16 - font.width(lab)) / 2, y + 18, 0xFF04121C, false);
             }
@@ -399,14 +405,10 @@ public class MenuContractScreen extends Screen {
             int col = 0;
             for (Slot slot : slots) {
                 Contract c = slot.byScore[row.tier];
-                int cx = baseX + col * perCard;
                 if (c != null) {
-                    drawCard(g, font, c, cx, y, mx, my, ri, col);
-                } else if (isColumnHead(slot, ri)) {
-                    // 这一列在此行没有词条，但它是该组的第一张卡所在行：
-                    // 画一个占位框，表示"这一组只提供低档位，高档位空缺"
-                    drawGhost(g, cx, y);
+                    drawCard(g, font, c, baseX + col * perCard, y, mx, my, ri, col);
                 }
+                // 空档位不画任何东西（不画占位框）
                 col++;
             }
 
@@ -713,6 +715,14 @@ public class MenuContractScreen extends Screen {
         flashUntil = System.currentTimeMillis() + 2000L;
     }
 
+    /** 该组是否包含支援词条（负分或支援类效果）→ 排到最左边 */
+    private static boolean isSupportGroup(List<Contract> group) {
+        for (Contract c : group) {
+            if (c.isSupport() || c.score() < 0) return true;
+        }
+        return false;
+    }
+
     /** 取某 tier 的第 k 个单档词条（可能为 null） */
     private Contract singleAt(int tier, int k) {
         List<Contract> list = singleByTier.get(tier);
@@ -721,37 +731,9 @@ public class MenuContractScreen extends Screen {
     }
 
     /**
-     * 这一列是否应该画"占位框"。
-     *
-     * 只在"第一个有空缺的行"画一次，避免整列都是虚线框显得杂乱。
-     * 例如某个组只有 I 和 III 档（中间缺 II），就在 II 那行画占位框，
-     * 提示"这一组在这里没有可选档位"。
-     */
-    private boolean isColumnHead(Slot slot, int ri) {
-        // 当前行没有词条；检查上一行是否有 —— 只有"第一次断开"才画
-        int tier = rows.get(ri).tier;
-        if (slot.byScore[tier] != null) return false;
-        for (int t = 1; t < tier; t++) {
-            if (slot.byScore[t] != null) return false;   // 上面还有词条，不是第一处空缺
-        }
-        // 整列一个都没有（空组）不画
-        for (int t = 0; t <= 3; t++) {
-            if (slot.byScore[t] != null) return true;
-        }
-        return false;
-    }
-
-    /** 画一个半透明占位框，表示"这个位置本应有一张卡，但该组没有这个档位" */
-    private void drawGhost(GuiGraphics g, int x, int y) {
-        if (y + GuiTheme.CARD_H < gridY || y > gridY + gridH) return;
-        if (x + GuiTheme.CARD_W <= gridX + GuiTheme.LABEL_W) return;
-        if (x >= gridX + gridW) return;
-        outline(g, x + 6, y + 6, GuiTheme.CARD_W - 12, GuiTheme.CARD_H - 12, 0x30FFFFFF);
-    }
-
-    /**
      * 扩展词条应该显示在哪一行（ri）。
-     *   rows 顺序：ri 0 = 10 分，ri 1 = 20 分，ri 2 = 30 分，ri 3 = 支援
+     *
+     * rows 顺序（4 档后）：ri 0=10分, 1=20分, 2=30分, 3=40分, 4=支援
      *   进阶（0 分）和 20 分扩展 → ri 1
      *   30 分、50 分扩展      → ri 2
      */
