@@ -235,35 +235,80 @@ public final class ContractRegistry {
     // 分数上限与进阶解锁规则
     // =====================================================================
 
-    /** 风险分上限：任何时候已选分数不能超过此值 */
+    /**
+     * 风险分上限（**只算主词条**：互斥组 + 单档）。
+     *
+     * 新约词条是"额外加分"，不占用这 980 的额度。
+     * 主词条理论最高 = 850，所以正常玩法不会撞上限；
+     * 但玩家如果用支援扣分换更多选项，也可能接近。
+     */
     public static final int SCORE_CAP = 980;
 
-    /** 解锁进阶系统的门槛：风险分达到后，进阶词条才可选 */
+    /** 解锁进阶系统的门槛：主词条风险分达到后，进阶才可选 */
     public static final int ADV_UNLOCK_SCORE = 520;
 
+    /** 是否为主词条（互斥组 + 单档，不含支援/进阶/新约） */
+    public static boolean isMainContract(Effect e) {
+        return !isSupportEffect(e) && !isAdv(e) && !isNewPact(e);
+    }
+
+    /** 支援类效果 */
+    private static boolean isSupportEffect(Effect e) {
+        return switch (e) {
+            case SUP_FOOD, SUP_GEAR, SUP_NIGHTVISION, SUP_TORCH, SUP_REVIVE, SUP_DAY,
+                 SUP_BLADE, SUP_GUARD, SUP_HASTE, SUP_FORTITUDE -> true;
+            default -> false;
+        };
+    }
+
     /**
-     * 进阶是否已解锁（已选分数 >= 520）。
-     * 注意：进阶 I / II 本身是 0 分，选了不影响总分。
+     * 计算一组已选 id 里"主词条"的分数（用于 980 上限与 520 解锁判断）。
+     * 支援的负分不参与（否则玩家可以靠扣分规避上限）。
      */
-    public static boolean advUnlocked(int currentScore) {
-        return currentScore >= ADV_UNLOCK_SCORE;
+    public static int mainScore(Collection<String> ids) {
+        int s = 0;
+        for (String id : ids) {
+            Contract c = BY_ID.get(id);
+            if (c != null && isMainContract(c.effect())) s += c.score();
+        }
+        return s;
+    }
+
+    /**
+     * 进阶是否已解锁（主词条分数 >= 520）。
+     */
+    public static boolean advUnlocked(int mainScore) {
+        return mainScore >= ADV_UNLOCK_SCORE;
     }
 
     /**
      * 新约（扩展）词条是否已解锁。
      *
-     * 规则：必须先把进阶系统的词条全部选完（进阶 I + 进阶 II），才允许选新约词条。
+     * 规则：进阶系统里**任意选一个**进阶词条（进阶 I 或 进阶 II），就开放新约。
+     * （进阶 I / II 是互斥组，只能选其一）
      */
     public static boolean newPactUnlocked(Collection<String> selectedIds) {
-        int advTotal = 0;
-        int advPicked = 0;
+        for (String id : selectedIds) {
+            Contract c = BY_ID.get(id);
+            if (c != null && isAdv(c.effect())) return true;
+        }
+        return false;
+    }
+
+    /** 新约词条的可选最高分（互斥组各取最高档） */
+    public static int newPactMaxScore() {
+        Map<String, Integer> groupMax = new LinkedHashMap<>();
+        int sum = 0;
         for (Contract c : BY_ID.values()) {
-            if (isAdv(c.effect())) {
-                advTotal++;
-                if (selectedIds.contains(c.id())) advPicked++;
+            if (!isNewPact(c.effect())) continue;
+            if (c.group() != null) {
+                groupMax.merge(c.group(), c.score(), Math::max);
+            } else {
+                sum += c.score();
             }
         }
-        return advTotal > 0 && advPicked >= advTotal;
+        for (int v : groupMax.values()) sum += v;
+        return sum;
     }
 
     /** 是否是"进阶系统"词条（ADV_*） */
