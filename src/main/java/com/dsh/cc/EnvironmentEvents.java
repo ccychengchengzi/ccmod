@@ -87,8 +87,18 @@ public final class EnvironmentEvents {
         }
     }
 
-    // ======================= 贫瘠 / 禁附 =======================
+    // ======================= 贫瘠 =======================
 
+    /**
+     * 贫瘠：50% 概率挖矿石"什么都不掉"，但矿石必须正常消失。
+     *
+     * 之前的 bug：
+     *   event.setCanceled(true) 会让整次挖掘被取消 —— 矿石原地不动、玩家怎么挖都没反应。
+     *
+     * 正确做法（NeoForge 1.20.4 没有 BlockDropsEvent）：
+     *   直接 setAir 把方块移除、并取消原版破坏流程（防止它再走一遍掉落）。
+     *   这样矿石消失、没有掉落、经验也不掉。
+     */
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.isCanceled()) return;
@@ -96,15 +106,23 @@ public final class EnvironmentEvents {
         if (p == null || p.level().isClientSide()) return;
 
         var state = event.getState();
+        if (!isOre(state)) return;
+        if (!RunManager.has(p, Effect.ORE)) return;
+        if (p.getRandom().nextFloat() >= 0.5f) return;      // 50% 概率正常掉落
 
-        // 贫瘠：矿物 50% 不掉落
-        if (RunManager.has(p, Effect.ORE) && isOre(state)) {
-            if (p.getRandom().nextFloat() < 0.5f) {
-                event.setCanceled(true);
-                p.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "§8[贫瘠] 矿石碎裂了，什么也没留下"), true);
-            }
+        // 矿石消失，但什么都不掉
+        net.minecraft.core.BlockPos pos = event.getPos();
+        if (p.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            sl.removeBlock(pos, false);      // 直接移除方块（不触发掉落）
+            sl.updateNeighborsAt(pos, state.getBlock());
         }
+
+        // 取消原版流程，避免它再掉落一次物品/经验
+        event.setCanceled(true);
+        event.setExpToDrop(0);
+
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "§8[贫瘠] 矿石碎裂了，什么也没留下"), true);
     }
 
     private static boolean isOre(net.minecraft.world.level.block.state.BlockState state) {
