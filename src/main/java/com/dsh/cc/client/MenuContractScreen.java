@@ -591,8 +591,8 @@ public class MenuContractScreen extends Screen {
         outline(g, cx, cy, 40, 16, hClear ? 0xFF8A3B32 : GuiTheme.C_PANEL_EDGE);
         g.drawString(font, "清空", cx + 10, cy + 4, hClear ? 0xFFFF9C8F : GuiTheme.C_TEXT_MUTED, false);
 
-        // 左下角：分数上限进度 + 解锁提示
-        int cur = score();
+        // 左下角：主词条分数上限进度 + 解锁提示
+        int cur = ContractRegistry.mainScore(selected);   // 只算主词条
         int cap = ContractRegistry.SCORE_CAP;
 
         // 分数上限进度条
@@ -616,10 +616,11 @@ public class MenuContractScreen extends Screen {
             hint = "进阶系统：" + (ContractRegistry.ADV_UNLOCK_SCORE - cur) + " 分后解锁";
             hintColor = GuiTheme.C_TEXT_DIM;
         } else if (!ContractRegistry.newPactUnlocked(selected)) {
-            hint = "进阶已解锁 · 选完进阶词条后开放新约";
+            hint = "进阶已解锁 · 选择一个进阶词条后开放新约";
             hintColor = 0xFFE8B04B;
         } else {
-            hint = "进阶已解锁 · 新约已开放";
+            int newPactCur = score() - cur;   // 新约额外分
+            hint = "新约已开放 " + newPactCur + " / " + ContractRegistry.newPactMaxScore();
             hintColor = 0xFF7EC8FF;
         }
         g.drawString(font, hint, barX, barY + 9, hintColor, false);
@@ -697,7 +698,7 @@ public class MenuContractScreen extends Screen {
     private boolean isRuleLocked(Contract c) {
         if (selected.contains(c.id())) return false;
         if (ContractRegistry.isAdv(c.effect())
-                && !ContractRegistry.advUnlocked(currentScore())) return true;
+                && !ContractRegistry.advUnlocked(ContractRegistry.mainScore(selected))) return true;
         if (ContractRegistry.isNewPact(c.effect())
                 && !ContractRegistry.newPactUnlocked(selected)) return true;
         return false;
@@ -829,20 +830,21 @@ public class MenuContractScreen extends Screen {
 
                     // ---- 规则 2：进阶系统需要 520 分才能选择 ----
                     if (adding && ContractRegistry.isAdv(c.effect())
-                            && !ContractRegistry.advUnlocked(currentScore())) {
+                            && !ContractRegistry.advUnlocked(ContractRegistry.mainScore(selected))) {
                         flash("需要 " + ContractRegistry.ADV_UNLOCK_SCORE + " 分才能解锁进阶系统");
                         return true;
                     }
 
-                    // ---- 规则 3：进阶词条全部选完，才能选新约词条 ----
+                    // ---- 规则 3：选了任意进阶词条，才开放新约 ----
                     if (adding && ContractRegistry.isNewPact(c.effect())
                             && !ContractRegistry.newPactUnlocked(selected)) {
-                        flash("请先选完所有进阶词条");
+                        flash("请先选择一个进阶词条");
                         return true;
                     }
 
-                    // ---- 规则 1：总分不能超过 980 ----
-                    if (adding && currentScore() + c.score() > ContractRegistry.SCORE_CAP) {
+                    // ---- 规则 1：主词条总分不能超过 980（新约是额外加分，不占额度）----
+                    if (adding && ContractRegistry.isMainContract(c.effect())
+                            && ContractRegistry.mainScore(selected) + c.score() > ContractRegistry.SCORE_CAP) {
                         flash("风险分已达上限 " + ContractRegistry.SCORE_CAP);
                         return true;
                     }
