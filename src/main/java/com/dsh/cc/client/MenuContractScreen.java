@@ -239,10 +239,6 @@ public class MenuContractScreen extends Screen {
             maxSingleCols = Math.max(maxSingleCols, singleByTier.get(tier).size());
         }
 
-        // 互斥组总列宽：每组占"同档最多成员数"列
-        groupCols = 0;
-        for (Slot s : slots) groupCols += slotColSpan(s);
-
         // ---- 4. 扩展词条：||| 右侧，按【固定顺序】排列 ----
         // 顺序（左 → 右）：
         //   1. np20   肌无力I / 神射手        （20 分互斥，横向并排）
@@ -294,15 +290,30 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
-        // 列数 = 互斥组总列宽 + 单档词条列 + (||| 1 列) + 扩展区列宽
+        // 每行独立排布 → 总宽度取"最宽的那一行"的实际卡片数
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxCols = groupCols + maxSingleCols;
-        if (!advContracts.isEmpty()) {
-            maxCols += 1 + extCols();   // ||| 分隔 + 扩展区
+        int maxCols = 1;
+        for (Row row : rows) {
+            int n = 0;
+            // A. 互斥组
+            for (Slot slot : slots) n += slot.byScore[row.tier].size();
+            // B. 单档
+            for (int k = 0; k < maxSingleCols; k++) {
+                if (singleAt(row.tier, k) != null) n++;
+            }
+            // C. ||| + 扩展
+            if (!extGroups.isEmpty()) {
+                n += 1;
+                for (String key : extGroups) {
+                    Contract ac = extByGroup.get(key);
+                    if (ac != null && advRowOf(ac) == row.tier) n++;
+                }
+            }
+            if (n > maxCols) maxCols = n;
         }
         contentW = maxCols * perCard;
-        com.dsh.cc.ContingencyContract.LOG.info("[CC] groups={} groupCols={} singles={} ext={} maxCols={} contentW={} gridW={}",
-                slots.size(), groupCols, maxSingleCols, extCols(), maxCols, contentW, gridW);
+        com.dsh.cc.ContingencyContract.LOG.info("[CC] 每行独立布局 maxCols={} contentW={} gridW={}",
+                maxCols, contentW, gridW);
         contentH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP);
 
         scrollX = clampX(scrollX);
@@ -458,117 +469,55 @@ public class MenuContractScreen extends Screen {
                 g.drawString(font, lab, gridX + 4 + (16 - font.width(lab)) / 2, y + 18, 0xFF04121C, false);
             }
 
-            // ===== 1) 互斥组列 =====
-            // 一个组占的列宽 = 该组内「同一档位最多有几个词条」
-            int col = 0;
+            // =============================================================
+            // 每行独立紧凑排布：从左到右依次放置本行的所有卡片，
+            // 不做跨行对齐（这是消除"中间空格"的关键）。
+            //
+            // 顺序：互斥组（按 orderedGroups）→ 单档词条 → ||| → 扩展词条
+            // 每张卡占 1 列宽（CARD_W + GAP），相邻卡片之间没有额外空隙。
+            // =============================================================
+            int cursor = 0;   // 当前行已用的列数
+
+            // ---- A. 互斥组：本行有内容的组，逐组连续放置 ----
             for (Slot slot : slots) {
                 List<Contract> list = slot.byScore[row.tier];
-                int span = slotColSpan(slot);          // 本组需要几列（最多同档成员数）
-                if (!list.isEmpty()) {
-                    if (list.size() == 1) {
-                        // 单个词条：占满整组宽度
-                        int w = span * perCard - GuiTheme.GAP;
-                        drawCardSized(g, font, list.get(0), baseX + col * perCard, y,
-                                w, GuiTheme.CARD_H, mx, my, ri, col);
-                    } else {
-                        // 多个同档词条：横向平分
-                        int cw = (span * perCard - GuiTheme.GAP - (list.size() - 1) * 2) / list.size();
-                        for (int i = 0; i < list.size(); i++) {
-                            drawCardSized(g, font, list.get(i),
-                                    baseX + col * perCard + i * (cw + 2), y,
-                                    cw, GuiTheme.CARD_H, mx, my, ri, col);
-                        }
-                    }
+                if (list.isEmpty()) continue;
+                for (Contract c : list) {
+                    drawCard(g, font, c, baseX + cursor * perCard, y, mx, my, ri, cursor);
+                    cursor++;
                 }
-                col += span;
             }
 
-            // ===== 2) 单档词条列 =====
-            // 第 k 列固定存放各 tier 的第 k 个词条，保证跨行严格对齐
+            // ---- B. 单档词条 ----
             for (int k = 0; k < maxSingleCols; k++) {
                 Contract c = singleAt(row.tier, k);
-                int cx = baseX + col * perCard;
                 if (c != null) {
-                    drawCard(g, font, c, cx, y, mx, my, ri, col);
+                    drawCard(g, font, c, baseX + cursor * perCard, y, mx, my, ri, cursor);
+                    cursor++;
                 }
-                col++;
             }
 
-            // ===== 3) 扩展区 =====
-            // 布局规则：
-            //   · 同一互斥组占「该组在同档位的成员数」列宽，多个成员横向并排
-            //   · 护盾 I / II 这种跨档位的组，纵向对齐在同一列
-            //   · 组顺序：进阶 → np20 → npshield → np30
+            // ---- C. 扩展区（||| + 进阶/新约）----
             if (!extGroups.isEmpty()) {
-                int extBase = groupCols + maxSingleCols;
-
-                // 分隔符竖排（20 分行 + 30 分行）
+                // 分隔符只在第 2、3 行画
                 if (ri == 1 || ri == 2) {
-                    int sepX2 = baseX + extBase * perCard;
+                    int sepX = baseX + cursor * perCard;
                     if (ri == 1) {
                         g.drawString(font, "|||",
-                                sepX2 + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
+                                sepX + (GuiTheme.CARD_W - font.width("|||")) / 2, y + 4, 0xFF9B7BD4, false);
                     }
                     g.blit(GuiTheme.DIAMOND_PURPLE,
-                            sepX2 + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
+                            sepX + (GuiTheme.CARD_W - 16) / 2, y + GuiTheme.CARD_H / 2 - 4,
                             0, 0, 16, 16, 16, 16);
                 }
+                cursor++;   // ||| 占 1 列
 
-                // 按"组"聚合：LinkedHashMap 保持 newPactOrder 的顺序
-                List<String> groupOrder = new ArrayList<>();
-                Map<String, List<Contract>> byEg = new LinkedHashMap<>();
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
                     if (ac == null) continue;
-                    String eg = ac.group() != null ? ac.group() : ac.id();
-                    if (!byEg.containsKey(eg)) {
-                        byEg.put(eg, new ArrayList<>());
-                        groupOrder.add(eg);
-                    }
-                    byEg.get(eg).add(ac);
-                }
-
-                int c2idx = extBase + 1;   // 跳过 ||| 的 1 列
-                for (String eg : groupOrder) {
-                    List<Contract> members = byEg.get(eg);
-
-                    // 本行属于这个组的成员
-                    List<Contract> rowMembers = new ArrayList<>();
-                    for (Contract m : members) {
-                        if (advRowOf(m) == ri) rowMembers.add(m);
-                    }
-
-                    // 组占几列 = 该组在"任意一行"中最多的成员数
-                    int span = 1;
-                    for (int r = 0; r <= 4; r++) {
-                        int n = 0;
-                        for (Contract m : members) if (advRowOf(m) == r) n++;
-                        span = Math.max(span, n);
-                    }
-
-                    // 本行没有该组的成员 → 只推进列号，不绘制（避免空组参与后续计算）
-                    if (rowMembers.isEmpty()) {
-                        c2idx += span;
-                        continue;
-                    }
-
-                    if (rowMembers.size() == 1) {
-                        // 单个成员：占满组宽
-                        int w = span * perCard - GuiTheme.GAP;
-                        drawCardSized(g, font, rowMembers.get(0), baseX + c2idx * perCard, y,
-                                w, GuiTheme.CARD_H, mx, my, ri, c2idx);
-                    } else {
-                        // 多个同档成员：横向平分
-                        int cw = Math.max(8,
-                                (span * perCard - GuiTheme.GAP - (rowMembers.size() - 1) * 2)
-                                        / rowMembers.size());
-                        for (int i = 0; i < rowMembers.size(); i++) {
-                            drawCardSized(g, font, rowMembers.get(i),
-                                    baseX + c2idx * perCard + i * (cw + 2), y,
-                                    cw, GuiTheme.CARD_H, mx, my, ri, c2idx);
-                        }
-                    }
-                    c2idx += span;
+                    if (advRowOf(ac) != ri) continue;   // 不属于本行
+                    drawCard(g, font, ac, baseX + cursor * perCard, y, mx, my, ri, cursor);
+                    cursor++;
                 }
             }
         }
@@ -781,52 +730,39 @@ public class MenuContractScreen extends Screen {
         return false;
     }
 
+    /**
+     * 按 (行, 列) 反查合约 —— 新布局下每行独立紧凑排布，
+     * 所以这里按与 renderGrid 完全相同的顺序重放一遍"本行有哪些卡"。
+     */
     private Contract contractAt(int ri, int col) {
+        // 优先用渲染时记录的确切合约（最准确）
+        if (hoveredContract != null) return hoveredContract;
+
         Row row = rows.get(ri);
+        List<Contract> rowCards = new ArrayList<>();
 
-        // 1) 互斥组列：按每组的列宽（span）推进
-        int c = col;
+        // A. 互斥组
         for (Slot slot : slots) {
-            int span = slotColSpan(slot);
-            if (c < span) {
-                List<Contract> list = slot.byScore[row.tier];
-                if (list.isEmpty()) return null;
-                if (list.size() == 1) return list.get(0);
-                // 多成员：按列内偏移定位
-                return slotAt(slot, row.tier, Math.min(c, list.size() - 1));
-            }
-            c -= span;
+            rowCards.addAll(slot.byScore[row.tier]);
         }
-        int idx = c;
-
-        // 2) 单档词条列
-        if (idx < maxSingleCols) {
-            return singleAt(row.tier, idx);
+        // B. 单档词条
+        for (int k = 0; k < maxSingleCols; k++) {
+            Contract c = singleAt(row.tier, k);
+            if (c != null) rowCards.add(c);
         }
-        idx -= maxSingleCols;
-
-        // 3) 扩展区：按组的 span 递进
+        // C. ||| 占位 + 扩展
         if (!extGroups.isEmpty()) {
-            if (idx == 0) return null;                      // ||| 占位
-            int ec = idx - 1;
-            for (List<Contract> members : extGroupsOf().values()) {
-                int span = 1;
-                for (int r = 0; r <= 4; r++) {
-                    int n = 0;
-                    for (Contract m : members) if (advRowOf(m) == r) n++;
-                    span = Math.max(span, n);
-                }
-                if (ec < span) {
-                    List<Contract> rowMembers = new ArrayList<>();
-                    for (Contract m : members) if (advRowOf(m) == ri) rowMembers.add(m);
-                    if (rowMembers.isEmpty()) return null;
-                    if (rowMembers.size() == 1) return rowMembers.get(0);
-                    return rowMembers.get(Math.min(ec, rowMembers.size() - 1));
-                }
-                ec -= span;
+            rowCards.add(null);   // ||| 占一列
+            for (String key : extGroups) {
+                Contract ac = extByGroup.get(key);
+                if (ac == null) continue;
+                if (advRowOf(ac) != ri) continue;
+                rowCards.add(ac);
             }
         }
-        return null;
+
+        if (col < 0 || col >= rowCards.size()) return null;
+        return rowCards.get(col);
     }
 
     /** 当前已选风险分（正负都算，支援扣分） */
@@ -859,33 +795,6 @@ public class MenuContractScreen extends Screen {
     private void flash(String msg) {
         flashMsg = msg;
         flashUntil = System.currentTimeMillis() + 2000L;
-    }
-
-    /** 扩展区需要的总列数：每组的列宽 = 该组任意一行最多的成员数 */
-    private int extCols() {
-        int total = 0;
-        for (List<Contract> members : extGroupsOf().values()) {
-            int span = 1;
-            for (int r = 0; r <= 4; r++) {
-                int n = 0;
-                for (Contract m : members) if (advRowOf(m) == r) n++;
-                span = Math.max(span, n);
-            }
-            total += span;
-        }
-        return total;
-    }
-
-    /** 扩展词条按 group 聚合，保持 newPactOrder 的顺序 */
-    private Map<String, List<Contract>> extGroupsOf() {
-        Map<String, List<Contract>> out = new LinkedHashMap<>();
-        for (String key : extGroups) {
-            Contract ac = extByGroup.get(key);
-            if (ac == null) continue;
-            String eg = ac.group() != null ? ac.group() : ac.id();
-            out.computeIfAbsent(eg, k -> new ArrayList<>()).add(ac);
-        }
-        return out;
     }
 
     /**
