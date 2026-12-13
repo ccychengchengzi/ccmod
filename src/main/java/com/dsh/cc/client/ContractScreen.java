@@ -736,6 +736,14 @@ public class ContractScreen extends Screen {
         g.fill(x + w - 1, y, x + w, y + h, color);
     }
 
+    /** tick 转成 "X分Y秒" 的描述 */
+    private static String fmtMinutes(double ticks) {
+        int totalSec = (int) Math.round(ticks / 20.0);
+        int m = totalSec / 60;
+        int s = totalSec % 60;
+        return s == 0 ? (m + " 分钟") : (m + " 分 " + s + " 秒");
+    }
+
     static String descOf(Contract c) {
         return switch (c.effect()) {
             case FLESH -> "我方最大生命值减少 " + Math.round((1 - c.value()) * 100) + "%";
@@ -764,7 +772,8 @@ public class ContractScreen extends Screen {
                     ? "白天时间延长（支援，扣 3 分）"
                     : c.value() >= 1.0
                     ? "世界时间永久锁定为夜晚"
-                    : "夜晚时间延长 " + Math.round(c.value() * 100) + "%（怪物更多）";
+                    : "夜晚时间延长 " + Math.round(c.value() * 100) + "%"
+                      + "（夜晚 " + fmtMinutes(12000 * (1.0 + c.value())) + "）";
             case FOG -> "视野雾距离压缩至 " + (int) c.value() + " 格";
             case ORE -> "矿物掉落数量减半";
             case NO_ENCHANT -> "禁止使用附魔台与铁砧";
