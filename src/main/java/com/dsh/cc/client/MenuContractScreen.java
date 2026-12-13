@@ -269,7 +269,7 @@ public class MenuContractScreen extends Screen {
 
         bottomY = pageY + pageH - GuiTheme.BOTTOM_H;
 
-        leftW = Math.max(104, pageW / 4);
+        leftW = Math.max(96, pageW / 5);
         leftX = pageX;
         leftY = pageY + GuiTheme.TITLE_H;
         leftH = bottomY - leftY;
@@ -277,12 +277,16 @@ public class MenuContractScreen extends Screen {
         int rightX = leftX + leftW + 4;
         int rightW = pageX + pageW - rightX;
 
-        // 右侧上部：网格
+        // 右侧上部：网格（占 4/5 高度，保证 4 行卡片都能显示）
         int tabH = 16;
         gridX = rightX;
         gridY = leftY + tabH;
         gridW = rightW;
-        gridH = (leftH - tabH) * 3 / 5;
+        int availH = leftH - tabH;
+        int needH = rows.size() * (GuiTheme.CARD_H + GuiTheme.GAP) + 6;
+        // 优先让网格完整显示所有行；空间不足时最多占 4/5
+        gridH = Math.min(availH * 4 / 5, Math.max(needH, availH / 3));
+        if (gridH > availH - 40) gridH = availH - 40;   // 给下方信息区留至少 40px
 
         // 右侧下部：已选 + 影响
         infoX = rightX;
