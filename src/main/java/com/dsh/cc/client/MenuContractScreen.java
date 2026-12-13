@@ -181,22 +181,24 @@ public class MenuContractScreen extends Screen {
         }
 
         // ---- 列顺序 ----
-        //  1) 支援类互斥组（含负分成员）排最左
-        //  2) 其余按"最高档位"降序：满 3 档 → 2 档 → 1 档
-        //     （3 档组连成一片，视觉上不会中间穿插空档）
-        //  3) 同档位数按组内最低分升序
+        // 核心目标：让每一行都"没有大片空白"。
+        //
+        // 分三类：
+        //   A. 纯支援组（只有负分成员）→ 只在第 4 行(支援行)出现，应集中放在最右
+        //   B. 混合组（既有正分又有负分，如 nighttime）→ 正常参与 3 档排序
+        //   C. 普通组 → 按最高档位降序，再按最低档位降序
         List<Map.Entry<String, List<Contract>>> orderedGroups = new ArrayList<>(byGroup.entrySet());
         orderedGroups.sort((a, b) -> {
-            boolean supA = isSupportGroup(a.getValue());
-            boolean supB = isSupportGroup(b.getValue());
-            if (supA != supB) return supA ? -1 : 1;
+            boolean supOnlyA = isPureSupportGroup(a.getValue());
+            boolean supOnlyB = isPureSupportGroup(b.getValue());
+            if (supOnlyA != supOnlyB) return supOnlyA ? 1 : -1;     // 纯支援组排最后
 
             int ta = maxTierOf(a.getValue());
             int tb = maxTierOf(b.getValue());
-            if (ta != tb) return Integer.compare(tb, ta);
+            if (ta != tb) return Integer.compare(tb, ta);           // 档位高的在前
 
-            // 同最高档位：先按"最低档位"降序（3档组 → 2-3档组 → 1-3档组），
-            // 这样"只有 2、3 档"的组会聚在右侧，不会和满 3 档的组混排留下空洞
+            // 同最高档位：最低档位高的在前（2~3 档组 排在 1~3 档组 之前），
+            // 让"缺低档"的组集中在左侧，"满 3 档"的组集中在右侧，减少行内空洞
             int minTierA = minTierOf(a.getValue());
             int minTierB = minTierOf(b.getValue());
             if (minTierA != minTierB) return Integer.compare(minTierB, minTierA);
@@ -887,20 +889,26 @@ public class MenuContractScreen extends Screen {
     }
 
     /**
-     * 扩展词条的显示顺序（左 → 右）。
+     * 扩展词条的显示顺序（左 → 右）。每个组占一列，互斥成员同列上下排列。
      *   0 = 进阶 I / II
-     *   1 = np20     肌无力I、神射手
-     *   2 = npshield 护盾 I / II
-     *   3 = np30     肌无力II、缩小、乏力、复活
+     *   1 = 肌无力 I / II（同列）
+     *   2 = 神射手
+     *   3 = 护盾 I / II（同列）
+     *   4 = 缩小
+     *   5 = 乏力
+     *   6 = 复活
      */
     private static int newPactOrder(Contract c) {
         if (c.effect() == ContractRegistry.Effect.ADV_HP_ATK
                 || c.effect() == ContractRegistry.Effect.ADV_PLAYER) return 0;
         String g = c.group();
-        if ("np20".equals(g)) return 1;
-        if ("npshield".equals(g)) return 2;
-        if ("np30".equals(g)) return 3;
-        return 4;
+        if ("np_weakbag".equals(g)) return 1;
+        if ("np_sniper".equals(g)) return 2;
+        if ("npshield".equals(g)) return 3;
+        if ("np_smallzombie".equals(g)) return 4;
+        if ("np_fatiguew".equals(g)) return 5;
+        if ("np_drevive".equals(g)) return 6;
+        return 9;
     }
 
     /** 该组最低档位（1=10分, 2=20分, 3=30分）；支援组返回 0 */
@@ -925,7 +933,18 @@ public class MenuContractScreen extends Screen {
         return max;
     }
 
-    /** 该组是否包含支援词条（负分或支援类效果）→ 排到最左边 */
+    /**
+     * 纯支援组：所有成员都是负分（只在第 4 行支援行出现）。
+     * 这类组排在最右，避免第 1~3 行出现大片空白。
+     */
+    private static boolean isPureSupportGroup(List<Contract> group) {
+        for (Contract c : group) {
+            if (c.score() > 0) return false;   // 有正分成员 → 不是纯支援组
+        }
+        return !group.isEmpty();
+    }
+
+    /** 该组是否包含支援词条（负分或支援类效果） */
     private static boolean isSupportGroup(List<Contract> group) {
         for (Contract c : group) {
             if (c.isSupport() || c.score() < 0) return true;
