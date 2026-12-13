@@ -531,6 +531,12 @@ public class MenuContractScreen extends Screen {
                         span = Math.max(span, n);
                     }
 
+                    // 本行没有该组的成员 → 只推进列号，不绘制（避免空组参与后续计算）
+                    if (rowMembers.isEmpty()) {
+                        c2idx += span;
+                        continue;
+                    }
+
                     if (rowMembers.size() == 1) {
                         // 单个成员：占满组宽
                         int w = span * perCard - GuiTheme.GAP;
@@ -538,8 +544,9 @@ public class MenuContractScreen extends Screen {
                                 w, GuiTheme.CARD_H, mx, my, ri, c2idx);
                     } else {
                         // 多个同档成员：横向平分
-                        int cw = (span * perCard - GuiTheme.GAP - (rowMembers.size() - 1) * 2)
-                                / rowMembers.size();
+                        int cw = Math.max(8,
+                                (span * perCard - GuiTheme.GAP - (rowMembers.size() - 1) * 2)
+                                        / rowMembers.size());
                         for (int i = 0; i < rowMembers.size(); i++) {
                             drawCardSized(g, font, rowMembers.get(i),
                                     baseX + c2idx * perCard + i * (cw + 2), y,
