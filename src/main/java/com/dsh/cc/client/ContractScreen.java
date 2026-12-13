@@ -28,7 +28,7 @@ public class ContractScreen extends Screen {
     /** 一列 = 一个「槽位」，可能是某个多档系列的某一档，也可能是单档词条 */
     private static final class Slot {
         final String group;          // 多档系列的 group（单档为 null）
-        final Contract[] byScore = new Contract[4];  // index 1..3
+        final Contract[] byScore = new Contract[5];  // 0=支援, 1..4 = 10/20/30/40
         Slot(String group) { this.group = group; }
     }
 
@@ -38,7 +38,7 @@ public class ContractScreen extends Screen {
         final List<Contract> fallback = new ArrayList<>();
         Row(int score) {
             this.score = score;
-            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(3, score / 10));
+            this.tier = (score <= 0) ? 0 : Math.max(1, Math.min(4, score / 10));
         }
     }
 
@@ -99,7 +99,7 @@ public class ContractScreen extends Screen {
         extByGroup.clear();
         slots.clear();
         rows.clear();
-        for (int s = 1; s <= 3; s++) rows.add(new Row(s * 10));
+        for (int s = 1; s <= 4; s++) rows.add(new Row(s * 10));
         rows.add(new Row(0));   // 支援行
 
         // 1) 先放对齐系列：每个 group 一列
@@ -122,7 +122,7 @@ public class ContractScreen extends Screen {
         // 2) 填充：有 group 的进对应列（支援进 score=0 行）
         for (Contract c : ContractRegistry.all()) {
             String g = c.group();
-            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(3, c.score() / 10));
+            int sc = (c.score() < 0) ? 0 : Math.max(1, Math.min(4, c.score() / 10));
             boolean isSup = c.isSupport() || c.score() < 0;
 
             if (isExt(c.effect())) {
@@ -365,7 +365,7 @@ public class ContractScreen extends Screen {
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
                     if (ac != null) {
-                        int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
+                        int cardTier = Math.max(1, Math.min(4, ac.score() / 10));
                         if (cardTier == ri) {
                             int x = baseX + c2 * perCard;
                             drawCard(g, font, run, ac, x, y, mx, my, ri, c2);
@@ -405,7 +405,7 @@ public class ContractScreen extends Screen {
             if (gi >= 0 && gi < extGroups.size()) {
                 Contract ac = extByGroup.get(extGroups.get(gi));
                 if (ac != null) {
-                    int cardTier = Math.max(1, Math.min(3, ac.score() / 10));
+                    int cardTier = Math.max(1, Math.min(4, ac.score() / 10));
                     return (cardTier == ri) ? ac : null;
                 }
             }
