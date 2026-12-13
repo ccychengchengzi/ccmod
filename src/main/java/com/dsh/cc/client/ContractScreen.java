@@ -744,11 +744,11 @@ public class ContractScreen extends Screen {
         return s == 0 ? (m + " 分钟") : (m + " 分 " + s + " 秒");
     }
 
-    /** 充血各档的脱战秒数（用于描述文字） */
+    /** 充血各档的脱战秒数：I(10分)20秒 / II(20分)14秒 / III(30分)10秒 */
     private static int regenDelaySeconds(Contract c) {
         int score = c.score();
-        if (score >= 40) return 10;    // III
-        if (score >= 30) return 14;    // II
+        if (score >= 30) return 10;    // III
+        if (score >= 20) return 14;    // II
         return 20;                     // I
     }
 
