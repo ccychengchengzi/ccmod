@@ -596,10 +596,12 @@ public class MenuContractScreen extends Screen {
 
         boolean compact = h < GuiTheme.CARD_H;      // 半高卡片：只画名字
         if (ext && !compact) {
+            // 扩展词条：顶部小字显示分数
             String sc = "(" + c.score() + ")";
-            g.drawString(font, sc, x + (w - font.width(sc)) / 2, y + 3, 0xFFFF6B6B, false);
+            g.drawString(font, sc, x + (w - font.width(sc)) / 2, y + 2, 0xFFFF6B6B, false);
         }
-        int nameY = compact ? y + (h - 8) / 2 : y + GuiTheme.CARD_H - 13;
+        // 名字居中偏下；紧凑卡片（h 较小时）垂直居中
+        int nameY = compact ? y + (h - 8) / 2 : y + h - 11;
         g.drawString(font, name, x + (w - font.width(name)) / 2, nameY, color, false);
     }
 
