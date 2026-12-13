@@ -117,8 +117,13 @@ public final class ContractRegistry {
         add("elite2", "精英 II", 20, Effect.ELITE, 0.10, "elite");
         add("elite3", "精英 III", 30, Effect.ELITE, 0.15, "elite");
 
-        add("regen1", "充血 I", 20, Effect.REGEN, 0.05, "regen");   // 14秒后每秒5%
-        add("regen2", "充血 II", 30, Effect.REGEN, 0.10, "regen");   // 10秒后每秒10%
+        // 充血：脱战 N 秒后每秒回复 X% 最大生命
+        //   I   → 20 秒后 3%
+        //   II  → 14 秒后 5%
+        //   III → 10 秒后 10%
+        add("regen1", "充血 I", 20, Effect.REGEN, 0.03, "regen");
+        add("regen2", "充血 II", 30, Effect.REGEN, 0.05, "regen");
+        add("regen3", "充血 III", 40, Effect.REGEN, 0.10, "regen");
 
         add("anger", "愤怒", 30, Effect.ANGER, 1.00, null);
         add("breakb", "爆破", 30, Effect.BREAK_BLOCK, 1.00, null);
