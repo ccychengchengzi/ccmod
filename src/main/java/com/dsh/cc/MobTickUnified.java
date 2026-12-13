@@ -216,11 +216,11 @@ public final class MobTickUnified {
         }
     }
 
-    /** 充血各档的脱战时长（tick） */
+    /** 充血各档的脱战时长（tick）：I(10分)20秒 / II(20分)14秒 / III(30分)10秒 */
     private static long regenDelayTicks(Contract regen) {
         int score = regen.score();
-        if (score >= 40) return 200L;    // III: 10 秒
-        if (score >= 30) return 280L;    // II : 14 秒
+        if (score >= 30) return 200L;    // III: 10 秒
+        if (score >= 20) return 280L;    // II : 14 秒
         return 400L;                     // I  : 20 秒
     }
 
