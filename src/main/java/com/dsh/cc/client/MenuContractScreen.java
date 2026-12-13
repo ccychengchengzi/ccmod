@@ -298,21 +298,28 @@ public class MenuContractScreen extends Screen {
         infoW = rightW;
         infoH = leftY + leftH - infoY;
 
-        // 三段式固定宽度：互斥组区 + 单选区 + (||| + 扩展区)
+        // 每行紧凑排布 → 总宽度取"最宽的一行"的实际卡片数
         int perCard = GuiTheme.CARD_W + GuiTheme.GAP;
-        int maxCols = groupCols + maxSingleCols;
-        if (!extGroups.isEmpty()) {
-            // 找"扩展词条最多的一行"，取该行扩展数
-            int extMax = 0;
-            for (int ri = 0; ri < rows.size(); ri++) {
-                int n = 0;
+        int maxCols = 1;
+        for (int ri = 0; ri < rows.size(); ri++) {
+            Row row = rows.get(ri);
+            int n = 0;
+            // A. 互斥组：本行实际有内容的
+            for (Slot slot : slots) n += slot.byScore[row.tier].size();
+            // B. 单选
+            for (int k = 0; k < maxSingleCols; k++) {
+                if (singleAt(row.tier, k) != null) n++;
+            }
+            // C. ||| + 扩展
+            if (!extGroups.isEmpty()) {
+                int extN = 0;
                 for (String key : extGroups) {
                     Contract ac = extByGroup.get(key);
-                    if (ac != null && advRowOf(ac) == ri) n++;
+                    if (ac != null && advRowOf(ac) == ri) extN++;
                 }
-                if (n > extMax) extMax = n;
+                if (extN > 0) n += 1 + extN;
             }
-            if (extMax > 0) maxCols += 1 + extMax;   // ||| + 扩展
+            if (n > maxCols) maxCols = n;
         }
         contentW = maxCols * perCard;
         com.dsh.cc.ContingencyContract.LOG.info("[CC] 每行独立布局 maxCols={} contentW={} gridW={}",
@@ -473,41 +480,33 @@ public class MenuContractScreen extends Screen {
             }
 
             // =============================================================
-            // 三段式布局（每段内紧凑排列，段与段之间用固定列宽分隔）：
+            // 三段式布局（每段内部紧凑，段间不留空位）：
             //
-            //   [互斥组]  ×互斥组列数  │ [单选] ×单选列数 │ ||| [扩展] ×扩展列数
+            //   [互斥组] │ [单选] │ ||| [扩展]
             //
-            // 关键：三段各用「固定的列宽」（所有行一致），
-            // 只是段内卡片按本行实际内容紧凑排列、不预留给别的行。
-            // 这样扩展区在所有行的 x 坐标都相同 → 天然对齐。
+            // 关键改动：
+            //   · 每段的宽度按【本行实际有内容的组数】计算，不为空档位预留列
+            //   · 扩展区仍然固定在最后，但它前面不留空 —— 各段紧挨着排列
+            //   · 这样同一行的卡片连续无空隙，视觉上最紧凑
             // =============================================================
             int cursor = 0;
 
-            // ---- A. 互斥组区：宽度固定为 groupCols ----
-            {
-                int start = cursor;
-                for (Slot slot : slots) {
-                    List<Contract> list = slot.byScore[row.tier];
-                    for (Contract c : list) {
-                        drawCard(g, font, c, baseX + cursor * perCard, y, mx, my, ri, cursor);
-                        cursor++;
-                    }
+            // ---- A. 互斥组区：只放本行有内容的组 ----
+            for (Slot slot : slots) {
+                List<Contract> list = slot.byScore[row.tier];
+                for (Contract c : list) {
+                    drawCard(g, font, c, baseX + cursor * perCard, y, mx, my, ri, cursor);
+                    cursor++;
                 }
-                // 补齐到固定宽度（保持下一段起点一致）
-                cursor = start + groupCols;
             }
 
-            // ---- B. 单选区：宽度固定为 maxSingleCols ----
-            {
-                int start = cursor;
-                for (int k = 0; k < maxSingleCols; k++) {
-                    Contract c = singleAt(row.tier, k);
-                    if (c != null) {
-                        drawCard(g, font, c, baseX + cursor * perCard, y, mx, my, ri, cursor);
-                        cursor++;
-                    }
+            // ---- B. 单选区：紧接在互斥组后面 ----
+            for (int k = 0; k < maxSingleCols; k++) {
+                Contract c = singleAt(row.tier, k);
+                if (c != null) {
+                    drawCard(g, font, c, baseX + cursor * perCard, y, mx, my, ri, cursor);
+                    cursor++;
                 }
-                cursor = start + maxSingleCols;
             }
 
             // ---- C. 扩展区：起点固定，||| 后每条占一列 ----
@@ -758,23 +757,16 @@ public class MenuContractScreen extends Screen {
         Row row = rows.get(ri);
         List<Contract> rowCards = new ArrayList<>();
 
-        // A. 互斥组区（补齐到 groupCols，与渲染一致）
-        {
-            int start = rowCards.size();
-            for (Slot slot : slots) {
-                rowCards.addAll(slot.byScore[row.tier]);
-            }
-            while (rowCards.size() < start + groupCols) rowCards.add(null);
+        // A. 互斥组（本行实际有内容的）
+        for (Slot slot : slots) {
+            rowCards.addAll(slot.byScore[row.tier]);
         }
-        // B. 单选区（补齐到 maxSingleCols）
-        {
-            int start = rowCards.size();
-            for (int k = 0; k < maxSingleCols; k++) {
-                rowCards.add(singleAt(row.tier, k));   // 可能为 null
-            }
-            while (rowCards.size() < start + maxSingleCols) rowCards.add(null);
+        // B. 单选
+        for (int k = 0; k < maxSingleCols; k++) {
+            Contract c = singleAt(row.tier, k);
+            if (c != null) rowCards.add(c);
         }
-        // C. ||| + 扩展（只有本行真有扩展词条时才有分隔列）
+        // C. ||| + 扩展
         if (!extGroups.isEmpty()) {
             List<Contract> rowExt = new ArrayList<>();
             for (String key : extGroups) {
